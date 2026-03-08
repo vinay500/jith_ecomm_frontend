@@ -14,8 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ['Space Grotesk', 'system-ui', 'sans-serif'],
-        body: ['DM Sans', 'system-ui', 'sans-serif'],
+        display: ['Outfit', 'system-ui', 'sans-serif'],
+        body: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -27,6 +27,7 @@ export default {
           DEFAULT: "hsl(var(--brand))",
           light: "hsl(var(--brand-light))",
           dark: "hsl(var(--brand-dark))",
+          glow: "hsl(var(--brand-glow))",
         },
         surface: {
           elevated: "hsl(var(--surface-elevated))",
@@ -102,12 +103,20 @@ export default {
         },
         "bounce-once": {
           "0%, 100%": { transform: "scale(1)" },
-          "50%": { transform: "scale(1.25)" },
+          "50%": { transform: "scale(1.3)" },
         },
         "progress-bar": {
           "0%": { width: "0%" },
           "50%": { width: "70%" },
           "100%": { width: "100%" },
+        },
+        "shimmer": {
+          "0%": { backgroundPosition: "-200% 0" },
+          "100%": { backgroundPosition: "200% 0" },
+        },
+        "float": {
+          "0%, 100%": { transform: "translateY(0px)" },
+          "50%": { transform: "translateY(-8px)" },
         },
       },
       animation: {
@@ -118,6 +127,8 @@ export default {
         "scale-in": "scale-in 0.3s ease-out",
         "bounce-once": "bounce-once 0.4s ease-in-out",
         "progress-bar": "progress-bar 1.5s ease-in-out infinite",
+        "shimmer": "shimmer 2s infinite linear",
+        "float": "float 3s ease-in-out infinite",
       },
     },
   },
