@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Users as UsersIcon } from 'lucide-react';
 import { useAdmin } from '@/context/AdminContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { User, Trash2, Plus, X, Shield, Truck, UserCheck, Search, Mail, Phone } from 'lucide-react';
+import { User, Trash2, Plus, X, Shield, Truck, UserCheck, Search, Mail, Phone, Users } from 'lucide-react';
 import { toast } from 'sonner';
 
 const roleConfig: Record<string, { label: string; icon: any; color: string; bg: string }> = {
