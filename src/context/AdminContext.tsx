@@ -281,10 +281,9 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           });
         });
         if (order) {
-          const customer = users.find(u => u.id === order.userId || u.name === order.customerName);
           sendSMS('return_approved', {
-            customerName: order.customerName || customer?.name || 'Customer',
-            mobile: customer?.phone || '9876543210',
+            customerName: getOrderCustomerName(order),
+            mobile: getOrderCustomerPhone(order),
             orderId: req.orderId,
             amount: order.totalPrice,
           });
@@ -294,10 +293,9 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const req = returnRequests.find(r => r.id === id);
       if (req) {
         const order = orders.find(o => o.id === req.orderId);
-        const customer = users.find(u => u.id === order?.userId || u.name === order?.customerName);
         sendSMS('return_rejected', {
-          customerName: order?.customerName || customer?.name || 'Customer',
-          mobile: customer?.phone || '9876543210',
+          customerName: order ? getOrderCustomerName(order) : 'Customer',
+          mobile: order ? getOrderCustomerPhone(order) : '9876543210',
           orderId: req.orderId,
         });
       }
@@ -308,10 +306,9 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const markDelivered = useCallback((orderId: string, proof?: string) => {
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: 'delivered' as const, deliveredAt: new Date().toISOString(), isPaid: true, deliveryProof: proof } : o));
     const order = orders.find(o => o.id === orderId);
-    const customer = users.find(u => u.id === order?.userId || u.name === order?.customerName);
     sendSMS('delivered', {
-      customerName: order?.customerName || customer?.name || 'Customer',
-      mobile: customer?.phone || '9876543210',
+      customerName: order ? getOrderCustomerName(order) : 'Customer',
+      mobile: order ? getOrderCustomerPhone(order) : '9876543210',
       orderId,
     });
     toast.success(`Order ${orderId} marked as delivered`);
@@ -349,10 +346,9 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
     });
     if (order) {
-      const customer = users.find(u => u.id === order.userId || u.name === order.customerName);
       sendSMS('cancelled', {
-        customerName: order.customerName || customer?.name || 'Customer',
-        mobile: customer?.phone || '9876543210',
+        customerName: getOrderCustomerName(order),
+        mobile: getOrderCustomerPhone(order),
         orderId,
         amount: order.totalPrice,
         isOnlinePayment: order.paymentMethod === 'online' && order.isPaid,
