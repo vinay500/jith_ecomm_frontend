@@ -16,7 +16,7 @@ const ProductEdit = () => {
   const [description, setDescription] = useState(product?.description || '');
   const [mrp, setMrp] = useState(product?.mrp || 0);
   const [sellingPrice, setSellingPrice] = useState(product?.sellingPrice || 0);
-  const [category, setCategory] = useState(product?.category || 'earphones');
+  const [category, setCategory] = useState<'earphones' | 'massagers'>(product?.category || 'earphones');
   const [image, setImage] = useState(product?.image || '');
 
   if (!product) return (
@@ -54,7 +54,7 @@ const ProductEdit = () => {
             </div>
             <div>
               <label className="text-sm font-medium mb-1 block">Category</label>
-              <select value={category} onChange={e => setCategory(e.target.value)}
+              <select value={category} onChange={e => setCategory(e.target.value as 'earphones' | 'massagers')}
                 className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none">
                 <option value="earphones">Earphones</option>
                 <option value="massagers">Massagers</option>

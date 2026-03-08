@@ -7,11 +7,26 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Edit, Trash2, X, Search } from 'lucide-react';
 import { toast } from 'sonner';
 
-const emptyProduct = {
-  name: '', category: 'earphones' as const, description: '', mrp: 0, sellingPrice: 0,
+interface ProductForm {
+  name: string;
+  category: 'earphones' | 'massagers';
+  description: string;
+  mrp: number;
+  sellingPrice: number;
+  rating: number;
+  reviewCount: number;
+  image: string;
+  images: string[];
+  inStock: boolean;
+  specs: Record<string, string>;
+  tags: string[];
+}
+
+const emptyProduct: ProductForm = {
+  name: '', category: 'earphones', description: '', mrp: 0, sellingPrice: 0,
   rating: 0, reviewCount: 0, image: 'https://images.unsplash.com/photo-1590658268037-6bf12f032f55?w=400&q=80',
   images: ['https://images.unsplash.com/photo-1590658268037-6bf12f032f55?w=800&q=80'],
-  inStock: false, specs: {}, tags: [] as string[],
+  inStock: false, specs: {}, tags: [],
 };
 
 const ProductList = () => {
