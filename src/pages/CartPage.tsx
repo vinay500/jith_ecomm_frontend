@@ -1,12 +1,15 @@
 import { useCart } from '@/context/CartContext';
-import { Minus, Plus, Trash2, ShoppingBag, ArrowRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, AlertTriangle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { motion } from 'framer-motion';
 
 const CartPage = () => {
-  const { items, updateQuantity, removeFromCart, totalPrice, totalItems } = useCart();
+  const { items, updateQuantity, removeFromCart, totalPrice, totalItems, totalSavings, deliveryCharge, grandTotal } = useCart();
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
 
   if (items.length === 0) {
     return (
@@ -18,7 +21,7 @@ const CartPage = () => {
             <h1 className="font-display text-2xl font-bold">Your cart is empty</h1>
             <p className="text-muted-foreground">Add some products to get started</p>
             <Link to="/" className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-brand text-primary-foreground font-semibold shadow-brand">
-              Continue Shopping <ArrowRight className="h-4 w-4" />
+              Start Shopping <ArrowRight className="h-4 w-4" />
             </Link>
           </motion.div>
         </div>
@@ -26,6 +29,14 @@ const CartPage = () => {
       </div>
     );
   }
+
+  const handleCheckout = () => {
+    if (!isAuthenticated) {
+      navigate('/login?redirect=/shipping');
+      return;
+    }
+    navigate('/shipping');
+  };
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -55,7 +66,13 @@ const CartPage = () => {
                   <div className="flex items-baseline gap-2 mt-1">
                     <span className="font-bold">₹{product.sellingPrice.toLocaleString()}</span>
                     <span className="text-xs text-muted-foreground line-through">₹{product.mrp.toLocaleString()}</span>
+                    <span className="text-xs text-success font-semibold">{Math.round(((product.mrp - product.sellingPrice) / product.mrp) * 100)}% off</span>
                   </div>
+                  {!product.inStock && (
+                    <div className="flex items-center gap-1 mt-1 text-xs text-destructive font-medium">
+                      <AlertTriangle className="h-3 w-3" /> Out of stock — remove to continue
+                    </div>
+                  )}
                   <div className="flex items-center gap-3 mt-3">
                     <div className="inline-flex items-center border border-border rounded-lg overflow-hidden">
                       <button onClick={() => updateQuantity(product.id, quantity - 1)} className="h-8 w-8 flex items-center justify-center hover:bg-muted transition-colors">
@@ -87,25 +104,36 @@ const CartPage = () => {
                   <span className="text-muted-foreground">Subtotal ({totalItems} items)</span>
                   <span className="font-semibold">₹{totalPrice.toLocaleString()}</span>
                 </div>
+                <div className="flex justify-between text-success">
+                  <span>You Save</span>
+                  <span className="font-semibold">-₹{totalSavings.toLocaleString()}</span>
+                </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Delivery</span>
-                  <span className="text-success font-semibold">{totalPrice >= 999 ? 'FREE' : '₹49'}</span>
+                  <span className={deliveryCharge === 0 ? 'text-success font-semibold' : ''}>{deliveryCharge === 0 ? 'FREE' : `₹${deliveryCharge}`}</span>
                 </div>
                 <div className="border-t border-border pt-2 flex justify-between text-base">
                   <span className="font-bold">Total</span>
-                  <span className="font-display font-bold text-lg">
-                    ₹{(totalPrice + (totalPrice >= 999 ? 0 : 49)).toLocaleString()}
-                  </span>
+                  <span className="font-display font-bold text-lg">₹{grandTotal.toLocaleString()}</span>
                 </div>
               </div>
-              {totalPrice < 999 && (
-                <p className="text-xs text-muted-foreground bg-brand/10 p-2 rounded-lg">
-                  Add ₹{(999 - totalPrice).toLocaleString()} more for <span className="font-semibold text-brand">FREE delivery</span>
+              {totalPrice < 499 && (
+                <p className="text-xs text-muted-foreground bg-brand/10 p-2.5 rounded-lg">
+                  🚚 Add ₹{(499 - totalPrice).toLocaleString()} more for <span className="font-semibold text-brand">FREE delivery</span>
                 </p>
               )}
-              <Link to="/shipping" className="block w-full h-12 rounded-xl bg-gradient-brand text-primary-foreground font-semibold shadow-brand hover:scale-[1.02] transition-transform flex items-center justify-center">
-                Proceed to Checkout
-              </Link>
+              {totalPrice >= 499 && (
+                <p className="text-xs text-success bg-success/10 p-2.5 rounded-lg font-medium">
+                  ✓ You qualify for FREE delivery!
+                </p>
+              )}
+              <button
+                onClick={handleCheckout}
+                disabled={items.some(i => !i.product.inStock)}
+                className="w-full h-12 rounded-xl bg-gradient-brand text-primary-foreground font-semibold shadow-brand hover:scale-[1.02] transition-transform flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {items.some(i => !i.product.inStock) ? 'Remove out-of-stock items' : 'Proceed to Checkout'}
+              </button>
               <Link to="/" className="block text-center text-sm text-brand hover:underline">
                 Continue Shopping
               </Link>

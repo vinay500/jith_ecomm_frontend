@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAdmin } from '@/context/AdminContext';
 import { motion } from 'framer-motion';
-import { Save, ArrowLeft, Upload } from 'lucide-react';
+import { Save, ArrowLeft, Upload, X, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
 const ProductEdit = () => {
@@ -17,6 +17,9 @@ const ProductEdit = () => {
   const [sellingPrice, setSellingPrice] = useState(product?.sellingPrice || 0);
   const [category, setCategory] = useState<'earphones' | 'massagers'>(product?.category || 'earphones');
   const [image, setImage] = useState(product?.image || '');
+  const [specs, setSpecs] = useState<Record<string, string>>(product?.specs || {});
+  const [specKey, setSpecKey] = useState('');
+  const [specVal, setSpecVal] = useState('');
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
 
@@ -50,9 +53,23 @@ const ProductEdit = () => {
     if (file) simulateS3Upload(file);
   };
 
+  const addSpec = () => {
+    if (specKey.trim() && specVal.trim()) {
+      setSpecs(prev => ({ ...prev, [specKey.trim()]: specVal.trim() }));
+      setSpecKey('');
+      setSpecVal('');
+    }
+  };
+
+  const removeSpec = (key: string) => {
+    const { [key]: _, ...rest } = specs;
+    setSpecs(rest);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    updateProduct(id!, { name, description, mrp, sellingPrice, category, image, images: [image] });
+    if (sellingPrice > mrp) { toast.error('Selling price cannot exceed MRP'); return; }
+    updateProduct(id!, { name, description, mrp, sellingPrice, category, image, images: [image], specs });
     toast.success('Product updated');
     navigate('/admin/productlist');
   };
@@ -101,6 +118,14 @@ const ProductEdit = () => {
                 className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
             </div>
           </div>
+          {mrp > 0 && sellingPrice > 0 && (
+            <p className={`text-xs font-medium ${sellingPrice <= mrp ? 'text-success' : 'text-destructive'}`}>
+              Discount: {Math.round(((mrp - sellingPrice) / mrp) * 100)}% OFF
+              {sellingPrice > mrp && ' ⚠ Selling price exceeds MRP!'}
+            </p>
+          )}
+
+          {/* Image */}
           <div>
             <label className="text-sm font-medium mb-1 block">Product Image</label>
             <div
@@ -109,7 +134,7 @@ const ProductEdit = () => {
               onDrop={handleFileDrop}
               className={`relative border-2 border-dashed rounded-xl p-4 text-center transition-colors cursor-pointer
                 ${dragActive ? 'border-brand bg-brand/5' : 'border-input hover:border-brand/50'}
-                ${image ? 'pb-2' : 'py-8'}`}
+                ${image ? 'pb-2' : 'py-6'}`}
               onClick={() => document.getElementById('edit-image-input')?.click()}
             >
               <input id="edit-image-input" type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
@@ -129,11 +154,38 @@ const ProductEdit = () => {
                 <div className="flex flex-col items-center gap-2">
                   <Upload className="h-8 w-8 text-muted-foreground" />
                   <p className="text-sm font-medium">Drag & drop image here</p>
-                  <p className="text-xs text-muted-foreground">or click to browse • JPG, PNG up to 5MB</p>
+                  <p className="text-xs text-muted-foreground">or click to browse</p>
                 </div>
               )}
             </div>
           </div>
+
+          {/* Specifications */}
+          <div>
+            <label className="text-sm font-medium mb-2 block">Specifications</label>
+            <div className="space-y-2">
+              {Object.entries(specs).map(([key, val]) => (
+                <div key={key} className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2">
+                  <span className="text-xs font-medium flex-1"><span className="text-muted-foreground">{key}:</span> {val}</span>
+                  <button type="button" onClick={() => removeSpec(key)} className="text-destructive hover:text-destructive/80">
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <input value={specKey} onChange={e => setSpecKey(e.target.value)} placeholder="Key"
+                  className="flex-1 h-9 px-3 rounded-lg border border-input bg-background text-xs focus:border-brand focus:outline-none" />
+                <input value={specVal} onChange={e => setSpecVal(e.target.value)} placeholder="Value"
+                  className="flex-1 h-9 px-3 rounded-lg border border-input bg-background text-xs focus:border-brand focus:outline-none"
+                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSpec(); } }} />
+                <button type="button" onClick={addSpec}
+                  className="h-9 px-3 rounded-lg bg-muted text-xs font-semibold hover:bg-muted/80 transition-colors flex items-center gap-1">
+                  <Plus className="h-3 w-3" /> Add
+                </button>
+              </div>
+            </div>
+          </div>
+
           <button type="submit" className="w-full h-11 rounded-xl bg-brand text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-brand-dark transition-colors shadow-brand">
             <Save className="h-4 w-4" /> Save Changes
           </button>

@@ -3,6 +3,7 @@ import { Product } from '@/types/product';
 import { mockProducts } from '@/mockData/products';
 import { mockOrders, Order } from '@/mockData/orders';
 import { toast } from 'sonner';
+import { generateOrderId } from '@/utils/orderUtils';
 
 export interface Purchase {
   id: string;
@@ -10,10 +11,13 @@ export interface Purchase {
   productName: string;
   supplier: string;
   supplierContact: string;
+  supplierEmail?: string;
+  supplierGST?: string;
   qty: number;
   purchasePrice: number;
   date: string;
   invoice: string;
+  invoiceFile?: string;
 }
 
 export interface AdminUser {
@@ -23,6 +27,7 @@ export interface AdminUser {
   role: 'user' | 'admin' | 'delivery';
   joined: string;
   phone: string;
+  active: boolean;
 }
 
 export interface InventoryLog {
@@ -35,13 +40,16 @@ export interface InventoryLog {
   newStock: number;
   date: string;
   notes: string;
+  performedBy: string;
 }
 
 export interface ReturnRequest {
   id: string;
   orderId: string;
   reason: string;
+  photos?: string[];
   status: 'pending' | 'approved' | 'rejected';
+  adminNotes?: string;
   createdAt: string;
 }
 
@@ -50,6 +58,7 @@ interface AdminContextType {
   addProduct: (p: Omit<Product, 'id'>) => void;
   updateProduct: (id: string, updates: Partial<Product>) => void;
   deleteProduct: (id: string) => void;
+  toggleProductActive: (id: string) => void;
   orders: Order[];
   updateOrderStatus: (id: string, status: Order['status']) => void;
   assignDeliveryBoy: (orderId: string, deliveryBoyId: string) => void;
@@ -60,26 +69,28 @@ interface AdminContextType {
   addUser: (u: Omit<AdminUser, 'id'>) => void;
   updateUserRole: (id: string, role: AdminUser['role']) => void;
   deleteUser: (id: string) => void;
+  toggleUserActive: (id: string) => void;
   getProductStock: (productId: string) => number;
   inventoryLogs: InventoryLog[];
   returnRequests: ReturnRequest[];
-  handleReturn: (id: string, action: 'approved' | 'rejected') => void;
-  requestReturn: (orderId: string, reason: string) => void;
+  handleReturn: (id: string, action: 'approved' | 'rejected', notes?: string) => void;
+  requestReturn: (orderId: string, reason: string, photos?: string[]) => void;
   markDelivered: (orderId: string, proof?: string) => void;
   markFailedDelivery: (orderId: string, reason: string) => void;
   markCODCollected: (orderId: string) => void;
   cancelOrder: (orderId: string, reason: string) => void;
+  generateNewOrderId: () => string;
 }
 
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
 const initialUsers: AdminUser[] = [
-  { id: 'u1', name: 'John Doe', email: 'user@demo.com', role: 'user', joined: '2026-01-15', phone: '9876543210' },
-  { id: 'a1', name: 'Admin NC', email: 'admin@demo.com', role: 'admin', joined: '2025-06-01', phone: '9876543211' },
-  { id: 'd1', name: 'Ravi Kumar', email: 'delivery@demo.com', role: 'delivery', joined: '2025-12-10', phone: '9876543212' },
-  { id: 'u2', name: 'Priya Sharma', email: 'priya@example.com', role: 'user', joined: '2026-02-20', phone: '9988776655' },
-  { id: 'u3', name: 'Rahul Kumar', email: 'rahul@example.com', role: 'user', joined: '2026-03-01', phone: '9876512345' },
-  { id: 'd2', name: 'Suresh Patil', email: 'suresh@demo.com', role: 'delivery', joined: '2026-01-05', phone: '9876549999' },
+  { id: 'u1', name: 'John Doe', email: 'user@demo.com', role: 'user', joined: '2026-01-15', phone: '9876543210', active: true },
+  { id: 'a1', name: 'Admin NC', email: 'admin@demo.com', role: 'admin', joined: '2025-06-01', phone: '9876543211', active: true },
+  { id: 'd1', name: 'Ravi Kumar', email: 'delivery@demo.com', role: 'delivery', joined: '2025-12-10', phone: '9876543212', active: true },
+  { id: 'u2', name: 'Priya Sharma', email: 'priya@example.com', role: 'user', joined: '2026-02-20', phone: '9988776655', active: true },
+  { id: 'u3', name: 'Rahul Kumar', email: 'rahul@example.com', role: 'user', joined: '2026-03-01', phone: '9876512345', active: true },
+  { id: 'd2', name: 'Suresh Patil', email: 'suresh@demo.com', role: 'delivery', joined: '2026-01-05', phone: '9876549999', active: true },
 ];
 
 const initialPurchases: Purchase[] = [
@@ -89,9 +100,9 @@ const initialPurchases: Purchase[] = [
 ];
 
 const initialLogs: InventoryLog[] = [
-  { id: 'LOG-001', productId: 'ep-001', productName: 'NC ProBass X1 Wireless Earbuds', changeType: 'INWARD', quantityChange: 500, previousStock: 0, newStock: 500, date: '2026-02-10', notes: 'Initial purchase from TechParts India' },
-  { id: 'LOG-002', productId: 'ms-001', productName: 'NC DeepRelief Massage Gun Pro', changeType: 'INWARD', quantityChange: 200, previousStock: 0, newStock: 200, date: '2026-02-15', notes: 'Purchase from WellnessHub' },
-  { id: 'LOG-003', productId: 'ep-001', productName: 'NC ProBass X1 Wireless Earbuds', changeType: 'ORDER', quantityChange: -1, previousStock: 500, newStock: 499, date: '2026-03-01', notes: 'Order ORD-2026-001' },
+  { id: 'LOG-001', productId: 'ep-001', productName: 'NC ProBass X1 Wireless Earbuds', changeType: 'INWARD', quantityChange: 500, previousStock: 0, newStock: 500, date: '2026-02-10', notes: 'Initial purchase from TechParts India', performedBy: 'Admin NC' },
+  { id: 'LOG-002', productId: 'ms-001', productName: 'NC DeepRelief Massage Gun Pro', changeType: 'INWARD', quantityChange: 200, previousStock: 0, newStock: 200, date: '2026-02-15', notes: 'Purchase from WellnessHub', performedBy: 'Admin NC' },
+  { id: 'LOG-003', productId: 'ep-001', productName: 'NC ProBass X1 Wireless Earbuds', changeType: 'ORDER', quantityChange: -1, previousStock: 500, newStock: 499, date: '2026-03-01', notes: 'Order NCT-20260301-00001', performedBy: 'System' },
 ];
 
 const initialStockMap: Record<string, number> = {
@@ -110,11 +121,13 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const getProductStock = useCallback((productId: string) => stockMap[productId] ?? 0, [stockMap]);
 
+  const generateNewOrderId = useCallback(() => generateOrderId(), []);
+
   const addProduct = useCallback((p: Omit<Product, 'id'>) => {
     const id = `prod-${Date.now()}`;
-    setProducts(prev => [{ ...p, id } as Product, ...prev]);
+    setProducts(prev => [{ ...p, id, active: true } as Product, ...prev]);
     setStockMap(prev => ({ ...prev, [id]: 0 }));
-    toast.success(`Product "${p.name}" created`);
+    toast.success(`Product "${p.name}" created with 0 stock`);
   }, []);
 
   const updateProduct = useCallback((id: string, updates: Partial<Product>) => {
@@ -123,8 +136,13 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const deleteProduct = useCallback((id: string) => {
-    setProducts(prev => prev.filter(p => p.id !== id));
-    toast.success('Product deleted');
+    setProducts(prev => prev.map(p => p.id === id ? { ...p, active: false } : p));
+    toast.success('Product deactivated');
+  }, []);
+
+  const toggleProductActive = useCallback((id: string) => {
+    setProducts(prev => prev.map(p => p.id === id ? { ...p, active: !(p.active ?? true) } : p));
+    toast.success('Product status updated');
   }, []);
 
   const updateOrderStatus = useCallback((id: string, status: Order['status']) => {
@@ -137,16 +155,15 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       return updated;
     }));
-    // SMS simulation
     const order = orders.find(o => o.id === id);
     if (order) {
       const msgs: Record<string, string> = {
-        shipped: `Your order #${id} has been shipped!`,
+        shipped: `Your order #${id} has been shipped! Expected delivery in 3-5 business days.`,
         out_for_delivery: `Your order #${id} is out for delivery today.`,
         delivered: `Your order #${id} has been delivered. Thank you!`,
         cancelled: `Your order #${id} has been cancelled.`,
       };
-      if (msgs[status]) toast.info(`SMS: "${msgs[status]}"`, { duration: 4000 });
+      if (msgs[status]) toast.info(`📱 SMS: "${msgs[status]}"`, { duration: 4000 });
     }
     toast.success(`Order ${id} → ${status.replace(/_/g, ' ')}`);
   }, [orders]);
@@ -158,7 +175,6 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const placeNewOrder = useCallback((order: Order) => {
     setOrders(prev => [order, ...prev]);
-    // Decrement stock
     order.items.forEach(item => {
       setStockMap(prev => {
         const oldStock = prev[item.productId] ?? 0;
@@ -173,6 +189,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           newStock,
           date: new Date().toISOString(),
           notes: `Order ${order.id}`,
+          performedBy: 'System',
         }, ...logs]);
         return { ...prev, [item.productId]: newStock };
       });
@@ -195,6 +212,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         newStock,
         date: p.date,
         notes: `Purchase from ${p.supplier} (${p.invoice})`,
+        performedBy: 'Admin',
       }, ...logs]);
       return { ...prev, [p.productId]: newStock };
     });
@@ -203,7 +221,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const addUser = useCallback((u: Omit<AdminUser, 'id'>) => {
-    setUsers(prev => [{ ...u, id: `u-${Date.now()}` }, ...prev]);
+    setUsers(prev => [{ ...u, id: `u-${Date.now()}`, active: true }, ...prev]);
     toast.success(`User "${u.name}" added`);
   }, []);
 
@@ -217,18 +235,23 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     toast.success('User removed');
   }, []);
 
-  const requestReturn = useCallback((orderId: string, reason: string) => {
-    setReturnRequests(prev => [{ id: `RET-${Date.now()}`, orderId, reason, status: 'pending', createdAt: new Date().toISOString() }, ...prev]);
-    toast.success('Return request submitted');
+  const toggleUserActive = useCallback((id: string) => {
+    setUsers(prev => prev.map(u => u.id === id ? { ...u, active: !u.active } : u));
+    toast.success('User status updated');
   }, []);
 
-  const handleReturn = useCallback((id: string, action: 'approved' | 'rejected') => {
-    setReturnRequests(prev => prev.map(r => r.id === id ? { ...r, status: action } : r));
+  const requestReturn = useCallback((orderId: string, reason: string, photos?: string[]) => {
+    setReturnRequests(prev => [{ id: `RET-${Date.now()}`, orderId, reason, photos, status: 'pending', createdAt: new Date().toISOString() }, ...prev]);
+    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: 'returned' as const } : o));
+    toast.success('Return request submitted. We will review within 24-48 hours.');
+  }, []);
+
+  const handleReturn = useCallback((id: string, action: 'approved' | 'rejected', notes?: string) => {
+    setReturnRequests(prev => prev.map(r => r.id === id ? { ...r, status: action, adminNotes: notes } : r));
     if (action === 'approved') {
       const req = returnRequests.find(r => r.id === id);
       if (req) {
         setOrders(prev => prev.map(o => o.id === req.orderId ? { ...o, status: 'returned' } : o));
-        // Restore stock
         const order = orders.find(o => o.id === req.orderId);
         order?.items.forEach(item => {
           setStockMap(prev => {
@@ -243,21 +266,29 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               previousStock: oldStock,
               newStock,
               date: new Date().toISOString(),
-              notes: `Return from order ${req.orderId}`,
+              notes: `Return approved for order ${req.orderId}`,
+              performedBy: 'Admin',
             }, ...logs]);
             return { ...prev, [item.productId]: newStock };
           });
         });
-        toast.info('SMS: "Your return for order has been approved. Refund will be initiated shortly."');
+        if (order?.paymentMethod === 'online') {
+          toast.info('📱 SMS: "Your return has been approved. Refund of ₹' + order.totalPrice.toLocaleString() + ' will be processed in 5-7 business days."', { duration: 6000 });
+        }
+      }
+    } else {
+      const req = returnRequests.find(r => r.id === id);
+      if (req) {
+        toast.info(`📱 SMS: "Your return request for order ${req.orderId} has been rejected. Reason: ${notes || 'Does not meet return policy.'}"`);
       }
     }
     toast.success(`Return ${action}`);
   }, [returnRequests, orders]);
 
-  const markDelivered = useCallback((orderId: string, _proof?: string) => {
-    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: 'delivered' as const, deliveredAt: new Date().toISOString(), isPaid: true } : o));
+  const markDelivered = useCallback((orderId: string, proof?: string) => {
+    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: 'delivered' as const, deliveredAt: new Date().toISOString(), isPaid: true, deliveryProof: proof } : o));
     toast.success(`Order ${orderId} marked as delivered`);
-    toast.info(`SMS: "Your order #${orderId} has been delivered. Thank you!"`, { duration: 4000 });
+    toast.info(`📱 SMS: "Your order #${orderId} has been delivered. Thank you for shopping with NC Techvastra!"`, { duration: 4000 });
   }, []);
 
   const markFailedDelivery = useCallback((orderId: string, reason: string) => {
@@ -271,7 +302,6 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const cancelOrder = useCallback((orderId: string, reason: string) => {
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: 'cancelled' as const } : o));
-    // Restore stock
     const order = orders.find(o => o.id === orderId);
     order?.items.forEach(item => {
       setStockMap(prev => {
@@ -287,23 +317,29 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           newStock,
           date: new Date().toISOString(),
           notes: `Cancelled order ${orderId}: ${reason}`,
+          performedBy: 'System',
         }, ...logs]);
         return { ...prev, [item.productId]: newStock };
       });
     });
     toast.success(`Order ${orderId} cancelled`);
-    toast.info(`SMS: "Your order #${orderId} has been cancelled. Refund (if applicable) will be processed in 5-7 days."`, { duration: 5000 });
+    if (order?.paymentMethod === 'online' && order?.isPaid) {
+      toast.info(`📱 SMS: "Your order #${orderId} has been cancelled. Refund of ₹${order.totalPrice.toLocaleString()} will be processed in 5-7 business days via Razorpay."`, { duration: 5000 });
+    } else {
+      toast.info(`📱 SMS: "Your order #${orderId} has been cancelled."`, { duration: 4000 });
+    }
   }, [orders]);
 
   return (
     <AdminContext.Provider value={{
-      products, addProduct, updateProduct, deleteProduct,
+      products, addProduct, updateProduct, deleteProduct, toggleProductActive,
       orders, updateOrderStatus, assignDeliveryBoy, placeNewOrder,
       purchases, addPurchase,
-      users, addUser, updateUserRole, deleteUser,
+      users, addUser, updateUserRole, deleteUser, toggleUserActive,
       getProductStock, inventoryLogs,
       returnRequests, handleReturn, requestReturn,
       markDelivered, markFailedDelivery, markCODCollected, cancelOrder,
+      generateNewOrderId,
     }}>
       {children}
     </AdminContext.Provider>
