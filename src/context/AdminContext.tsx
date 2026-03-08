@@ -165,7 +165,6 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const mobile = getOrderCustomerPhone(order);
       const name = getOrderCustomerName(order);
       const expectedDate = getExpectedDeliveryDate().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-      const expectedDate = getExpectedDeliveryDate().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 
       const smsMap: Record<string, () => void> = {
         shipped: () => sendSMS('order_shipped', { customerName: name, mobile, orderId: id, expectedDate }),
