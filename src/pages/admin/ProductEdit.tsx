@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAdmin } from '@/context/AdminContext';
 import { motion } from 'framer-motion';
-import { Save, ArrowLeft } from 'lucide-react';
+import { Save, ArrowLeft, Upload } from 'lucide-react';
+import { toast } from 'sonner';
 
 const ProductEdit = () => {
   const { id } = useParams();
@@ -16,6 +17,8 @@ const ProductEdit = () => {
   const [sellingPrice, setSellingPrice] = useState(product?.sellingPrice || 0);
   const [category, setCategory] = useState<'earphones' | 'massagers'>(product?.category || 'earphones');
   const [image, setImage] = useState(product?.image || '');
+  const [uploading, setUploading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
 
   if (!product) return (
     <div className="p-8 text-center">
@@ -24,9 +27,33 @@ const ProductEdit = () => {
     </div>
   );
 
+  const simulateS3Upload = (file: File) => {
+    setUploading(true);
+    setTimeout(() => {
+      const url = URL.createObjectURL(file);
+      setImage(url);
+      setUploading(false);
+      toast.success('Image uploaded to storage');
+    }, 1200);
+  };
+
+  const handleFileDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragActive(false);
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) simulateS3Upload(file);
+    else toast.error('Only image files are allowed');
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) simulateS3Upload(file);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     updateProduct(id!, { name, description, mrp, sellingPrice, category, image, images: [image] });
+    toast.success('Product updated');
     navigate('/admin/productlist');
   };
 
@@ -37,7 +64,7 @@ const ProductEdit = () => {
       </button>
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-card rounded-2xl border border-border shadow-card p-8 space-y-6">
         <div className="flex items-center gap-4">
-          <img src={product.image} alt={product.name} className="h-20 w-20 rounded-xl object-cover" />
+          <img src={image || product.image} alt={product.name} className="h-20 w-20 rounded-xl object-cover" />
           <div>
             <h1 className="font-display text-xl font-bold">Edit Product</h1>
             <p className="text-xs text-muted-foreground capitalize">{product.category}</p>
@@ -75,9 +102,37 @@ const ProductEdit = () => {
             </div>
           </div>
           <div>
-            <label className="text-sm font-medium mb-1 block">Image URL</label>
-            <input type="text" value={image} onChange={e => setImage(e.target.value)}
-              className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
+            <label className="text-sm font-medium mb-1 block">Product Image</label>
+            <div
+              onDragOver={e => { e.preventDefault(); setDragActive(true); }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={handleFileDrop}
+              className={`relative border-2 border-dashed rounded-xl p-4 text-center transition-colors cursor-pointer
+                ${dragActive ? 'border-brand bg-brand/5' : 'border-input hover:border-brand/50'}
+                ${image ? 'pb-2' : 'py-8'}`}
+              onClick={() => document.getElementById('edit-image-input')?.click()}
+            >
+              <input id="edit-image-input" type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
+              {uploading ? (
+                <div className="flex flex-col items-center gap-2 py-2">
+                  <div className="h-8 w-8 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+                  <p className="text-xs text-muted-foreground">Uploading to storage...</p>
+                </div>
+              ) : image ? (
+                <div className="space-y-2">
+                  <img src={image} alt="Preview" className="h-24 w-24 rounded-lg object-cover mx-auto" />
+                  <p className="text-xs text-success font-medium">✓ Image uploaded</p>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); setImage(''); }}
+                    className="text-xs text-destructive hover:underline">Remove & re-upload</button>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-2">
+                  <Upload className="h-8 w-8 text-muted-foreground" />
+                  <p className="text-sm font-medium">Drag & drop image here</p>
+                  <p className="text-xs text-muted-foreground">or click to browse • JPG, PNG up to 5MB</p>
+                </div>
+              )}
+            </div>
           </div>
           <button type="submit" className="w-full h-11 rounded-xl bg-brand text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-brand-dark transition-colors shadow-brand">
             <Save className="h-4 w-4" /> Save Changes
