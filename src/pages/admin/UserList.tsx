@@ -30,7 +30,7 @@ const UserList = () => {
     e.preventDefault();
     if (!form.name || !form.email) { toast.error('Name and email required'); return; }
     if (users.find(u => u.email === form.email)) { toast.error('Email already exists'); return; }
-    addUser({ name: form.name, email: form.email, phone: form.phone, role: form.role, joined: new Date().toISOString().split('T')[0] });
+    addUser({ name: form.name, email: form.email, phone: form.phone, role: form.role, joined: new Date().toISOString().split('T')[0], active: true });
     setForm({ name: '', email: '', phone: '', role: 'delivery', password: '' });
     setShowCreate(false);
     toast.success(`${roleConfig[form.role].label} "${form.name}" created successfully`);
