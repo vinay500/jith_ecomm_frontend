@@ -1,5 +1,6 @@
 import { mockOrders } from '@/mockData/orders';
 import PageWrapper from '@/components/PageWrapper';
+import BackButton from '@/components/BackButton';
 import { motion } from 'framer-motion';
 import { Truck, CheckCircle, Clock, MapPin, Phone } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,6 +10,7 @@ const assignedOrders = mockOrders.filter(o => o.deliveryBoyId === 'd1');
 const DeliveryDashboard = () => (
   <PageWrapper>
     <div className="container max-w-3xl py-10 space-y-6">
+      <BackButton label="Back to Home" to="/" />
       <div className="flex items-center justify-between">
         <h1 className="font-display text-2xl font-bold flex items-center gap-2"><Truck className="h-6 w-6 text-brand" /> Delivery Dashboard</h1>
         <span className="text-xs font-semibold px-3 py-1 rounded-full bg-brand/10 text-brand">{assignedOrders.length} Assigned</span>

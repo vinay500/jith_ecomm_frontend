@@ -1,6 +1,7 @@
 import { useParams, Link } from 'react-router-dom';
 import { mockOrders } from '@/mockData/orders';
 import PageWrapper from '@/components/PageWrapper';
+import BackButton from '@/components/BackButton';
 import { motion } from 'framer-motion';
 import { Package, CheckCircle, Truck, Clock } from 'lucide-react';
 
@@ -44,7 +45,7 @@ const OrderScreen = () => {
   return (
     <PageWrapper>
       <div className="container max-w-3xl py-10">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+        <BackButton label="Back to My Orders" to="/myorders" />
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div>
               <h1 className="font-display text-xl font-bold">Order {order.id}</h1>
