@@ -138,7 +138,7 @@ const UserList = () => {
           </table>
           {filtered.length === 0 && (
             <div className="text-center py-12 text-muted-foreground">
-              <UsersIcon className="h-10 w-10 mx-auto mb-2 opacity-30" />
+              <Users className="h-10 w-10 mx-auto mb-2 opacity-30" />
               <p className="text-sm font-medium">No users found</p>
             </div>
           )}
