@@ -46,6 +46,7 @@ const OrderScreen = () => {
     <PageWrapper>
       <div className="container max-w-3xl py-10">
         <BackButton label="Back to My Orders" to="/myorders" />
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div>
               <h1 className="font-display text-xl font-bold">Order {order.id}</h1>

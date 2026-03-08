@@ -21,6 +21,7 @@ const Profile = () => {
     <PageWrapper>
       <div className="container max-w-lg py-10">
         <BackButton label="Back" />
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-card rounded-2xl border border-border shadow-card p-8 space-y-6">
           <div className="flex items-center gap-4">
             <div className="h-16 w-16 rounded-full bg-brand/10 flex items-center justify-center">
               <User className="h-8 w-8 text-brand" />
