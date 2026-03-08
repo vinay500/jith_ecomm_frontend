@@ -95,8 +95,8 @@ const ProductCard = ({ product, index = 0 }: ProductCardProps) => {
           <span className="text-sm text-muted-foreground line-through">₹{product.mrp.toLocaleString()}</span>
         </div>
 
-        {/* Actions - hidden until hover on desktop, always visible on mobile */}
-        <div className="flex gap-2 pt-1 md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0 transition-all duration-300">
+        {/* Actions - always visible */}
+        <div className="flex gap-2 pt-1">
           <button
             onClick={handleAddToCart}
             disabled={!product.inStock}
