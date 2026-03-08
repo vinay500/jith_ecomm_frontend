@@ -8,6 +8,7 @@ import CheckoutSteps from '@/components/CheckoutSteps';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { getExpectedDeliveryDate } from '@/utils/orderUtils';
+import { sendSMS } from '@/services/smsService';
 
 const PlaceOrder = () => {
   const navigate = useNavigate();
@@ -48,7 +49,15 @@ const PlaceOrder = () => {
     });
 
     toast.success(`Order ${orderId} placed successfully!`, { duration: 5000 });
-    toast.info(`📱 SMS: "Hi ${user?.name || 'Customer'}, your order #${orderId} is confirmed! Total: ₹${grandTotal.toLocaleString()}. Expected delivery by ${expectedDelivery.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}."`, { duration: 6000 });
+    
+    // Send order confirmation SMS
+    sendSMS('order_placed', {
+      customerName: user?.name || 'Customer',
+      mobile: user?.phone || shipping.phone || '9876543210',
+      orderId,
+      amount: grandTotal,
+      expectedDate: expectedDelivery.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }),
+    });
     
     clearCart();
     localStorage.removeItem('nc_shipping');
