@@ -18,15 +18,15 @@ const HorizontalScroll = ({ title, children }: { title: string; children: React.
       <div className="flex items-center justify-between mb-4">
         <h2 className="font-display text-xl md:text-2xl font-bold">{title}</h2>
         <div className="flex gap-1">
-          <button onClick={() => scroll(-1)} className="h-8 w-8 rounded-full border border-border flex items-center justify-center hover:bg-muted transition-colors">
+          <button onClick={() => scroll(-1)} className="h-8 w-8 rounded-full border border-border bg-card flex items-center justify-center hover:bg-muted transition-colors shadow-sm">
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <button onClick={() => scroll(1)} className="h-8 w-8 rounded-full border border-border flex items-center justify-center hover:bg-muted transition-colors">
+          <button onClick={() => scroll(1)} className="h-8 w-8 rounded-full border border-border bg-card flex items-center justify-center hover:bg-muted transition-colors shadow-sm">
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
       </div>
-      <div ref={ref} className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide snap-x snap-mandatory" style={{ scrollbarWidth: 'none' }}>
+      <div ref={ref} className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }}>
         {children}
       </div>
     </section>

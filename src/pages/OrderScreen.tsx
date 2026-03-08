@@ -94,22 +94,24 @@ const OrderScreen = () => {
           {order.status !== 'cancelled' && order.status !== 'returned' && (
             <div className="bg-card rounded-xl border border-border p-5">
               <h2 className="font-display font-bold text-sm mb-4">Order Progress</h2>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center">
                 {statusSteps.map((step, i) => {
                   const isActive = i <= currentStepIdx;
                   const isCurrent = i === currentStepIdx;
                   return (
-                    <div key={step} className="flex flex-col items-center flex-1">
-                      <div className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
-                        isActive ? 'bg-brand text-primary-foreground' : 'bg-muted text-muted-foreground'
-                      } ${isCurrent ? 'ring-4 ring-brand/20' : ''}`}>
-                        {isActive ? <CheckCircle className="h-4 w-4" /> : i + 1}
+                    <div key={step} className="flex items-center flex-1 last:flex-none">
+                      <div className="flex flex-col items-center">
+                        <div className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
+                          isActive ? 'bg-brand text-primary-foreground' : 'bg-muted text-muted-foreground'
+                        } ${isCurrent ? 'ring-4 ring-brand/20' : ''}`}>
+                          {isActive ? <CheckCircle className="h-4 w-4" /> : i + 1}
+                        </div>
+                        <span className={`text-[10px] mt-1.5 text-center capitalize whitespace-nowrap ${isActive ? 'text-brand font-bold' : 'text-muted-foreground'}`}>
+                          {step.replace(/_/g, ' ')}
+                        </span>
                       </div>
-                      <span className={`text-[9px] mt-1 text-center capitalize ${isActive ? 'text-brand font-bold' : 'text-muted-foreground'}`}>
-                        {step.replace(/_/g, ' ')}
-                      </span>
                       {i < statusSteps.length - 1 && (
-                        <div className={`absolute h-0.5 w-full ${isActive ? 'bg-brand' : 'bg-muted'}`} />
+                        <div className={`flex-1 h-0.5 mx-1 mt-[-18px] rounded-full ${i < currentStepIdx ? 'bg-brand' : 'bg-muted'}`} />
                       )}
                     </div>
                   );

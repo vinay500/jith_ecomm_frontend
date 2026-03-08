@@ -5,6 +5,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Edit, Trash2, X, Search } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { Upload, Image as ImageIcon } from 'lucide-react';
+
 interface ProductForm {
   name: string;
   category: 'earphones' | 'massagers';
@@ -22,8 +24,8 @@ interface ProductForm {
 
 const emptyProduct: ProductForm = {
   name: '', category: 'earphones', description: '', mrp: 0, sellingPrice: 0,
-  rating: 0, reviewCount: 0, image: 'https://images.unsplash.com/photo-1590658268037-6bf12f032f55?w=400&q=80',
-  images: ['https://images.unsplash.com/photo-1590658268037-6bf12f032f55?w=800&q=80'],
+  rating: 0, reviewCount: 0, image: '',
+  images: [],
   inStock: false, specs: {}, tags: [],
 };
 
