@@ -1,38 +1,22 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, ShoppingCart, User, Menu, X, LogOut, Package, LayoutDashboard, Truck, ChevronDown } from 'lucide-react';
+import { ShoppingCart, User, Menu, X, LogOut, Package, LayoutDashboard, Truck, ChevronDown } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
-import { mockProducts } from '@/mockData/products';
+import SearchAutocomplete from '@/components/SearchAutocomplete';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const Navbar = () => {
   const { totalItems } = useCart();
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [showSuggestions, setShowSuggestions] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-
-  const suggestions = searchQuery.length > 1
-    ? mockProducts.filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 5)
-    : [];
 
   const handleLogout = () => {
     logout();
     setUserMenuOpen(false);
     navigate('/');
-  };
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/?search=${encodeURIComponent(searchQuery.trim())}`);
-      setSearchQuery('');
-      setShowSuggestions(false);
-      setMobileMenuOpen(false);
-    }
   };
 
   return (
@@ -45,40 +29,7 @@ const Navbar = () => {
         </Link>
 
         {/* Search */}
-        <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-2xl hidden md:block">
-          <div className="relative flex items-center">
-            <input
-              type="text"
-              placeholder="Search earphones, massagers & more..."
-              className="w-full h-10 rounded-lg bg-surface-elevated pl-4 pr-10 text-sm text-foreground placeholder:text-muted-foreground border border-transparent focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
-              value={searchQuery}
-              onChange={e => { setSearchQuery(e.target.value); setShowSuggestions(true); }}
-              onFocus={() => setShowSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-            />
-            <button type="submit" className="absolute right-3 text-muted-foreground hover:text-brand transition-colors">
-              <Search className="h-4 w-4" />
-            </button>
-          </div>
-          <AnimatePresence>
-            {showSuggestions && suggestions.length > 0 && (
-              <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
-                className="absolute top-full mt-1 w-full rounded-lg border border-border bg-card shadow-card-hover overflow-hidden">
-                {suggestions.map(p => (
-                  <Link key={p.id} to={`/product/${p.id}`}
-                    className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted transition-colors"
-                    onClick={() => { setSearchQuery(''); setShowSuggestions(false); }}>
-                    <img src={p.image} alt={p.name} className="h-8 w-8 rounded object-cover" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{p.name}</p>
-                      <p className="text-xs text-muted-foreground">₹{p.sellingPrice.toLocaleString()}</p>
-                    </div>
-                  </Link>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </form>
+        <SearchAutocomplete className="flex-1 max-w-2xl hidden md:block" />
 
         {/* Right actions */}
         <div className="flex items-center gap-1 sm:gap-2 ml-auto">
@@ -164,29 +115,7 @@ const Navbar = () => {
           <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }}
             className="md:hidden overflow-hidden bg-secondary border-t border-sidebar-border">
             <div className="p-4 space-y-3">
-              <form onSubmit={handleSearchSubmit} className="relative">
-                <input type="text" placeholder="Search..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-                  className="w-full h-10 rounded-lg bg-surface-elevated pl-4 pr-10 text-sm border border-transparent focus:border-brand focus:outline-none" />
-                <button type="submit" className="absolute right-3 top-3 text-muted-foreground">
-                  <Search className="h-4 w-4" />
-                </button>
-              </form>
-              {/* Mobile search suggestions */}
-              {searchQuery.length > 1 && suggestions.length > 0 && (
-                <div className="rounded-lg border border-border bg-card overflow-hidden">
-                  {suggestions.slice(0, 3).map(p => (
-                    <Link key={p.id} to={`/product/${p.id}`}
-                      className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted transition-colors border-b border-border last:border-0"
-                      onClick={() => { setSearchQuery(''); setMobileMenuOpen(false); }}>
-                      <img src={p.image} alt={p.name} className="h-8 w-8 rounded object-cover" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{p.name}</p>
-                        <p className="text-xs text-muted-foreground">₹{p.sellingPrice.toLocaleString()}</p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
+              <SearchAutocomplete onClose={() => setMobileMenuOpen(false)} />
               <Link to="/?category=earphones" className="block py-2 text-secondary-foreground" onClick={() => setMobileMenuOpen(false)}>🎧 Earphones</Link>
               <Link to="/?category=massagers" className="block py-2 text-secondary-foreground" onClick={() => setMobileMenuOpen(false)}>💆 Massagers</Link>
               <Link to="/deals" className="block py-2 text-secondary-foreground" onClick={() => setMobileMenuOpen(false)}>🔥 Today's Deals</Link>
