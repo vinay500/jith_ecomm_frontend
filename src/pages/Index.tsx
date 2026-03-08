@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { mockProducts } from '@/mockData/products';
 import { FilterState, SortOption } from '@/types/product';
@@ -6,7 +6,33 @@ import Navbar from '@/components/Navbar';
 import HeroBanner from '@/components/HeroBanner';
 import FilterBar from '@/components/FilterBar';
 import ProductCard from '@/components/ProductCard';
+import SkeletonCard from '@/components/SkeletonCard';
 import Footer from '@/components/Footer';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+
+const HorizontalScroll = ({ title, children }: { title: string; children: React.ReactNode }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const scroll = (dir: number) => { ref.current?.scrollBy({ left: dir * 300, behavior: 'smooth' }); };
+
+  return (
+    <section>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="font-display text-xl md:text-2xl font-bold">{title}</h2>
+        <div className="flex gap-1">
+          <button onClick={() => scroll(-1)} className="h-8 w-8 rounded-full border border-border flex items-center justify-center hover:bg-muted transition-colors">
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button onClick={() => scroll(1)} className="h-8 w-8 rounded-full border border-border flex items-center justify-center hover:bg-muted transition-colors">
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      <div ref={ref} className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide snap-x snap-mandatory" style={{ scrollbarWidth: 'none' }}>
+        {children}
+      </div>
+    </section>
+  );
+};
 
 const Index = () => {
   const [searchParams] = useSearchParams();
@@ -20,7 +46,6 @@ const Index = () => {
   });
   const [sort, setSort] = useState<SortOption>('relevance');
 
-  // Sync URL param
   useMemo(() => {
     if (categoryParam && !filters.category.includes(categoryParam)) {
       setFilters(f => ({ ...f, category: [categoryParam] }));
@@ -29,18 +54,10 @@ const Index = () => {
 
   const filtered = useMemo(() => {
     let result = [...mockProducts];
-
-    if (filters.category.length > 0) {
-      result = result.filter(p => filters.category.includes(p.category));
-    }
+    if (filters.category.length > 0) result = result.filter(p => filters.category.includes(p.category));
     result = result.filter(p => p.sellingPrice >= filters.priceRange[0] && p.sellingPrice <= filters.priceRange[1]);
-    if (filters.minRating > 0) {
-      result = result.filter(p => p.rating >= filters.minRating);
-    }
-    if (filters.inStockOnly) {
-      result = result.filter(p => p.inStock);
-    }
-
+    if (filters.minRating > 0) result = result.filter(p => p.rating >= filters.minRating);
+    if (filters.inStockOnly) result = result.filter(p => p.inStock);
     switch (sort) {
       case 'price-low': result.sort((a, b) => a.sellingPrice - b.sellingPrice); break;
       case 'price-high': result.sort((a, b) => b.sellingPrice - a.sellingPrice); break;
@@ -48,65 +65,51 @@ const Index = () => {
       case 'bestseller': result.sort((a, b) => b.reviewCount - a.reviewCount); break;
       default: break;
     }
-
     return result;
   }, [filters, sort]);
 
-  // Top rated & bestsellers for homepage sections
-  const topRated = useMemo(() => [...mockProducts].sort((a, b) => b.rating - a.rating).slice(0, 4), []);
-  const bestSellers = useMemo(() => [...mockProducts].sort((a, b) => b.reviewCount - a.reviewCount).slice(0, 4), []);
+  const topRated = useMemo(() => [...mockProducts].sort((a, b) => b.rating - a.rating).slice(0, 6), []);
+  const bestSellers = useMemo(() => [...mockProducts].sort((a, b) => b.reviewCount - a.reviewCount).slice(0, 6), []);
 
   const showSections = filters.category.length === 0 && !filters.inStockOnly && filters.minRating === 0;
 
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-
       {showSections && <HeroBanner />}
 
-      <main className="container flex-1 py-8 space-y-10">
-        {/* Top Rated section */}
+      <main className="container flex-1 py-6 md:py-8 space-y-8 md:space-y-10">
         {showSections && (
-          <section>
-            <h2 className="font-display text-2xl font-bold mb-5 flex items-center gap-2">
-              ⭐ Top Rated
-            </h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {topRated.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
-            </div>
-          </section>
+          <HorizontalScroll title="⭐ Top Rated">
+            {topRated.map((p, i) => (
+              <div key={p.id} className="min-w-[180px] md:min-w-[220px] snap-start">
+                <ProductCard product={p} index={i} />
+              </div>
+            ))}
+          </HorizontalScroll>
         )}
 
-        {/* Best Sellers */}
         {showSections && (
-          <section>
-            <h2 className="font-display text-2xl font-bold mb-5 flex items-center gap-2">
-              🔥 Best Sellers
-            </h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {bestSellers.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
-            </div>
-          </section>
+          <HorizontalScroll title="🔥 Best Sellers">
+            {bestSellers.map((p, i) => (
+              <div key={p.id} className="min-w-[180px] md:min-w-[220px] snap-start">
+                <ProductCard product={p} index={i} />
+              </div>
+            ))}
+          </HorizontalScroll>
         )}
 
-        {/* All Products */}
         <section>
-          <h2 className="font-display text-2xl font-bold mb-5">
+          <h2 className="font-display text-xl md:text-2xl font-bold mb-4">
             {showSections ? 'All Products' : 'Products'}
           </h2>
-          <FilterBar
-            filters={filters}
-            sort={sort}
-            onFiltersChange={setFilters}
-            onSortChange={setSort}
-            totalResults={filtered.length}
-          />
+          <FilterBar filters={filters} sort={sort} onFiltersChange={setFilters} onSortChange={setSort} totalResults={filtered.length} />
           {filtered.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 mt-5">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4 mt-5">
               {filtered.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
             </div>
           ) : (
-            <div className="text-center py-20 text-muted-foreground">
+            <div className="text-center py-16 md:py-20 text-muted-foreground border-2 border-dashed rounded-2xl mt-5">
               <p className="text-lg font-medium">No products found</p>
               <p className="text-sm mt-1">Try adjusting your filters</p>
             </div>
