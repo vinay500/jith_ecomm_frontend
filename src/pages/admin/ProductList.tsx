@@ -34,12 +34,39 @@ const ProductList = () => {
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(emptyProduct);
   const [search, setSearch] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
 
   const filtered = products.filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
+
+  const simulateS3Upload = (file: File) => {
+    setUploading(true);
+    // Simulate S3 upload - in production this would call an API that uploads to AWS S3
+    setTimeout(() => {
+      const fakeS3Url = URL.createObjectURL(file);
+      setForm(f => ({ ...f, image: fakeS3Url, images: [fakeS3Url] }));
+      setUploading(false);
+      toast.success(`Image uploaded to storage`);
+    }, 1200);
+  };
+
+  const handleFileDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragActive(false);
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) simulateS3Upload(file);
+    else toast.error('Only image files are allowed');
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) simulateS3Upload(file);
+  };
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name || !form.sellingPrice) { toast.error('Name and price required'); return; }
+    if (!form.image) { toast.error('Please upload a product image'); return; }
     addProduct(form);
     setForm(emptyProduct);
     setShowModal(false);
@@ -152,9 +179,37 @@ const ProductList = () => {
                   </div>
                 </div>
                 <div>
-                  <label className="text-sm font-medium mb-1 block">Image URL</label>
-                  <input value={form.image} onChange={e => setForm(f => ({ ...f, image: e.target.value, images: [e.target.value] }))}
-                    className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
+                  <label className="text-sm font-medium mb-1 block">Product Image *</label>
+                  <div
+                    onDragOver={e => { e.preventDefault(); setDragActive(true); }}
+                    onDragLeave={() => setDragActive(false)}
+                    onDrop={handleFileDrop}
+                    className={`relative border-2 border-dashed rounded-xl p-4 text-center transition-colors cursor-pointer
+                      ${dragActive ? 'border-brand bg-brand/5' : 'border-input hover:border-brand/50'}
+                      ${form.image ? 'pb-2' : 'py-8'}`}
+                    onClick={() => document.getElementById('product-image-input')?.click()}
+                  >
+                    <input id="product-image-input" type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
+                    {uploading ? (
+                      <div className="flex flex-col items-center gap-2 py-2">
+                        <div className="h-8 w-8 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+                        <p className="text-xs text-muted-foreground">Uploading to storage...</p>
+                      </div>
+                    ) : form.image ? (
+                      <div className="space-y-2">
+                        <img src={form.image} alt="Preview" className="h-24 w-24 rounded-lg object-cover mx-auto" />
+                        <p className="text-xs text-success font-medium">✓ Image uploaded</p>
+                        <button type="button" onClick={(e) => { e.stopPropagation(); setForm(f => ({ ...f, image: '', images: [] })); }}
+                          className="text-xs text-destructive hover:underline">Remove</button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center gap-2">
+                        <Upload className="h-8 w-8 text-muted-foreground" />
+                        <p className="text-sm font-medium">Drag & drop image here</p>
+                        <p className="text-xs text-muted-foreground">or click to browse • JPG, PNG up to 5MB</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div className="flex gap-3 pt-2">
                   <button type="button" onClick={() => setShowModal(false)} className="flex-1 h-10 rounded-xl border border-border font-semibold text-sm hover:bg-muted transition-colors">Cancel</button>
