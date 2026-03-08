@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAdmin } from '@/context/AdminContext';
-import PageWrapper from '@/components/PageWrapper';
-import BackButton from '@/components/BackButton';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Edit, Trash2, X, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -50,71 +48,71 @@ const ProductList = () => {
   };
 
   return (
-    <PageWrapper>
-      <div className="container py-10">
-        <BackButton label="Back to Dashboard" to="/admin/dashboard" />
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="font-display text-2xl font-bold">Products ({products.length})</h1>
-          <button onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand text-primary-foreground text-sm font-semibold hover:bg-brand-dark transition-colors">
-            <Plus className="h-4 w-4" /> Add Product
-          </button>
+    <div className="p-4 md:p-6 lg:p-8 space-y-6 max-w-[1200px]">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="font-display text-xl md:text-2xl font-bold">Product Master</h1>
+          <p className="text-xs text-muted-foreground mt-0.5">Manage your product catalog</p>
         </div>
+        <button onClick={() => setShowModal(true)}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand text-primary-foreground text-sm font-semibold hover:bg-brand-dark transition-colors shadow-brand">
+          <Plus className="h-4 w-4" /> Add Product
+        </button>
+      </div>
 
-        <div className="relative mb-4">
-          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..."
-            className="w-full h-10 pl-10 pr-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
-        </div>
+      <div className="relative">
+        <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..."
+          className="w-full h-10 pl-10 pr-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
+      </div>
 
-        <div className="bg-card rounded-xl border border-border shadow-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="border-b border-border bg-muted/50 text-left text-muted-foreground">
-                <th className="p-4 font-medium">Product</th><th className="p-4 font-medium">Category</th><th className="p-4 font-medium">Price</th><th className="p-4 font-medium">Stock</th><th className="p-4 font-medium">Actions</th>
-              </tr></thead>
-              <tbody>
-                {filtered.map((p, i) => {
-                  const stock = getProductStock(p.id);
-                  return (
-                    <motion.tr key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.02 }}
-                      className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
-                      <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          <img src={p.image} alt={p.name} className="h-10 w-10 rounded-lg object-cover" />
-                          <span className="font-medium truncate max-w-[200px]">{p.name}</span>
-                        </div>
-                      </td>
-                      <td className="p-4 capitalize">{p.category}</td>
-                      <td className="p-4">
-                        <span className="font-bold">₹{p.sellingPrice.toLocaleString()}</span>
-                        <span className="text-xs text-muted-foreground line-through ml-1">₹{p.mrp.toLocaleString()}</span>
-                      </td>
-                      <td className="p-4">
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${stock > 10 ? 'bg-success/10 text-success' : stock > 0 ? 'bg-warning/10 text-warning' : 'bg-destructive/10 text-destructive'}`}>
-                          {stock} units
-                        </span>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex gap-2">
-                          <Link to={`/admin/product/${p.id}/edit`} className="p-2 rounded-lg hover:bg-muted transition-colors"><Edit className="h-4 w-4" /></Link>
-                          <button onClick={() => handleDelete(p.id, p.name)} className="p-2 rounded-lg hover:bg-destructive/10 text-destructive transition-colors"><Trash2 className="h-4 w-4" /></button>
-                        </div>
-                      </td>
-                    </motion.tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+      <div className="bg-card rounded-xl border border-border shadow-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-border bg-muted/50 text-left text-muted-foreground">
+              <th className="p-4 font-medium">Product</th><th className="p-4 font-medium">Category</th><th className="p-4 font-medium">Price</th><th className="p-4 font-medium">Stock</th><th className="p-4 font-medium">Actions</th>
+            </tr></thead>
+            <tbody>
+              {filtered.map((p, i) => {
+                const stock = getProductStock(p.id);
+                return (
+                  <motion.tr key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.02 }}
+                    className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
+                    <td className="p-4">
+                      <div className="flex items-center gap-3">
+                        <img src={p.image} alt={p.name} className="h-10 w-10 rounded-lg object-cover" />
+                        <span className="font-medium truncate max-w-[200px]">{p.name}</span>
+                      </div>
+                    </td>
+                    <td className="p-4 capitalize">{p.category}</td>
+                    <td className="p-4">
+                      <span className="font-bold">₹{p.sellingPrice.toLocaleString()}</span>
+                      <span className="text-xs text-muted-foreground line-through ml-1">₹{p.mrp.toLocaleString()}</span>
+                    </td>
+                    <td className="p-4">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${stock > 10 ? 'bg-success/10 text-success' : stock > 0 ? 'bg-warning/10 text-warning' : 'bg-destructive/10 text-destructive'}`}>
+                        {stock} units
+                      </span>
+                    </td>
+                    <td className="p-4">
+                      <div className="flex gap-2">
+                        <Link to={`/admin/product/${p.id}/edit`} className="p-2 rounded-lg hover:bg-muted transition-colors"><Edit className="h-4 w-4" /></Link>
+                        <button onClick={() => handleDelete(p.id, p.name)} className="p-2 rounded-lg hover:bg-destructive/10 text-destructive transition-colors"><Trash2 className="h-4 w-4" /></button>
+                      </div>
+                    </td>
+                  </motion.tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
 
       {/* Create Product Modal */}
       <AnimatePresence>
         {showModal && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowModal(false)}>
+            <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }} onClick={e => e.stopPropagation()}
               className="bg-card rounded-2xl border border-border shadow-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="font-display text-lg font-bold">New Product</h2>
@@ -165,7 +163,7 @@ const ProductList = () => {
           </motion.div>
         )}
       </AnimatePresence>
-    </PageWrapper>
+    </div>
   );
 };
 

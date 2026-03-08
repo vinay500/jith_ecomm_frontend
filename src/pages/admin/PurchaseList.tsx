@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { useAdmin } from '@/context/AdminContext';
-import PageWrapper from '@/components/PageWrapper';
-import BackButton from '@/components/BackButton';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, X, FileText, Package } from 'lucide-react';
 import { toast } from 'sonner';
@@ -23,45 +21,45 @@ const PurchaseList = () => {
   };
 
   return (
-    <PageWrapper>
-      <div className="container py-8 md:py-10">
-        <BackButton label="Back to Dashboard" to="/admin/dashboard" />
-        <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
+    <div className="p-4 md:p-6 lg:p-8 space-y-6 max-w-[1200px]">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
           <h1 className="font-display text-xl md:text-2xl font-bold">Purchase / Inward</h1>
-          <div className="flex gap-2">
-            <button onClick={() => setShowLogs(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border text-sm font-semibold hover:bg-muted transition-colors">
-              <FileText className="h-4 w-4" /> Inventory Logs
-            </button>
-            <button onClick={() => setShowModal(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand text-primary-foreground text-sm font-semibold hover:bg-brand-dark transition-colors">
-              <Plus className="h-4 w-4" /> New Purchase
-            </button>
-          </div>
+          <p className="text-xs text-muted-foreground mt-0.5">Record purchases and manage inventory inward</p>
         </div>
+        <div className="flex gap-2">
+          <button onClick={() => setShowLogs(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-semibold hover:bg-muted transition-colors">
+            <FileText className="h-4 w-4" /> Audit Trail
+          </button>
+          <button onClick={() => setShowModal(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand text-primary-foreground text-sm font-semibold hover:bg-brand-dark transition-colors shadow-brand">
+            <Plus className="h-4 w-4" /> New Purchase
+          </button>
+        </div>
+      </div>
 
-        <div className="bg-card rounded-xl border border-border shadow-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="border-b border-border bg-muted/50 text-left text-muted-foreground">
-                <th className="p-4 font-medium">ID</th><th className="p-4 font-medium">Product</th><th className="p-4 font-medium">Supplier</th><th className="p-4 font-medium">Qty</th><th className="p-4 font-medium">Unit Cost</th><th className="p-4 font-medium">Total</th><th className="p-4 font-medium">Date</th>
-              </tr></thead>
-              <tbody>
-                {purchases.map((p, i) => (
-                  <motion.tr key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.03 }}
-                    className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
-                    <td className="p-4 font-mono text-xs">{p.id}</td>
-                    <td className="p-4 font-medium">{p.productName}</td>
-                    <td className="p-4 text-muted-foreground">{p.supplier}</td>
-                    <td className="p-4">{p.qty}</td>
-                    <td className="p-4">₹{p.purchasePrice.toLocaleString()}</td>
-                    <td className="p-4 font-bold">₹{(p.qty * p.purchasePrice).toLocaleString()}</td>
-                    <td className="p-4">{new Date(p.date).toLocaleDateString()}</td>
-                  </motion.tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+      <div className="bg-card rounded-xl border border-border shadow-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-border bg-muted/50 text-left text-muted-foreground">
+              <th className="p-4 font-medium">ID</th><th className="p-4 font-medium">Product</th><th className="p-4 font-medium">Supplier</th><th className="p-4 font-medium">Qty</th><th className="p-4 font-medium">Unit Cost</th><th className="p-4 font-medium">Total</th><th className="p-4 font-medium">Date</th>
+            </tr></thead>
+            <tbody>
+              {purchases.map((p, i) => (
+                <motion.tr key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.03 }}
+                  className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
+                  <td className="p-4 font-mono text-xs">{p.id}</td>
+                  <td className="p-4 font-medium">{p.productName}</td>
+                  <td className="p-4 text-muted-foreground">{p.supplier}</td>
+                  <td className="p-4">{p.qty}</td>
+                  <td className="p-4">₹{p.purchasePrice.toLocaleString()}</td>
+                  <td className="p-4 font-bold">₹{(p.qty * p.purchasePrice).toLocaleString()}</td>
+                  <td className="p-4 text-xs">{new Date(p.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                </motion.tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -93,7 +91,7 @@ const PurchaseList = () => {
                   <div>
                     <label className="text-sm font-medium mb-1 block">Supplier Contact</label>
                     <input value={form.supplierContact} onChange={e => setForm(f => ({ ...f, supplierContact: e.target.value }))}
-                      className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" placeholder="Phone number" />
+                      className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" placeholder="Phone" />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
@@ -143,7 +141,7 @@ const PurchaseList = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead><tr className="border-b border-border text-left text-muted-foreground">
-                    <th className="pb-2 font-medium">Product</th><th className="pb-2 font-medium">Type</th><th className="pb-2 font-medium">Change</th><th className="pb-2 font-medium">Stock</th><th className="pb-2 font-medium">Date</th><th className="pb-2 font-medium">Notes</th>
+                    <th className="pb-2 font-medium text-xs">Product</th><th className="pb-2 font-medium text-xs">Type</th><th className="pb-2 font-medium text-xs">Change</th><th className="pb-2 font-medium text-xs">Stock</th><th className="pb-2 font-medium text-xs">Date</th><th className="pb-2 font-medium text-xs">Notes</th>
                   </tr></thead>
                   <tbody>
                     {inventoryLogs.map(log => {
@@ -166,7 +164,7 @@ const PurchaseList = () => {
           </motion.div>
         )}
       </AnimatePresence>
-    </PageWrapper>
+    </div>
   );
 };
 
