@@ -42,8 +42,11 @@ const ForgotPassword = () => {
     if (password !== confirmPw) { setError('Passwords do not match'); return; }
     if (password.length < 8) { setError('Password must be at least 8 characters'); return; }
     setLoading(true);
-    await resetPassword(email, password);
+    const ok = await resetPassword(email, password);
     setLoading(false);
+    if (ok) {
+      setTimeout(() => navigate('/login'), 1500);
+    }
   };
 
   return (
