@@ -103,9 +103,9 @@ const CartPage = () => {
                   Add ₹{(999 - totalPrice).toLocaleString()} more for <span className="font-semibold text-brand">FREE delivery</span>
                 </p>
               )}
-              <button className="w-full h-12 rounded-xl bg-gradient-brand text-primary-foreground font-semibold shadow-brand hover:scale-[1.02] transition-transform">
+              <Link to="/shipping" className="block w-full h-12 rounded-xl bg-gradient-brand text-primary-foreground font-semibold shadow-brand hover:scale-[1.02] transition-transform flex items-center justify-center">
                 Proceed to Checkout
-              </button>
+              </Link>
               <Link to="/" className="block text-center text-sm text-brand hover:underline">
                 Continue Shopping
               </Link>
