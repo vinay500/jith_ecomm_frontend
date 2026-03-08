@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { mockProducts } from '@/mockData/products';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
+import { useAdmin } from '@/context/AdminContext';
 import { useReviews } from '@/context/ReviewContext';
 import { Star, ShoppingCart, Zap, ChevronLeft, Truck, Shield, RotateCcw, Minus, Plus, AlertTriangle } from 'lucide-react';
 import Navbar from '@/components/Navbar';
@@ -14,8 +15,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 const ProductDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { addToCart } = useCart();
+  const { addToCart, setShowLoginModal, setPendingProduct } = useCart();
   const { user, isAuthenticated } = useAuth();
+  const { getProductStock } = useAdmin();
   const { getProductReviews, getProductRating, hasUserReviewed, addReview } = useReviews();
   const product = mockProducts.find(p => p.id === id);
 
@@ -43,18 +45,31 @@ const ProductDetail = () => {
     );
   }
 
+  const stock = getProductStock(product.id);
+  const isInStock = stock > 0;
+  const lowStock = isInStock && stock <= 5;
+  const maxQty = Math.min(stock, 10);
   const discount = Math.round(((product.mrp - product.sellingPrice) / product.mrp) * 100);
-  const related = mockProducts.filter(p => p.category === product.category && p.id !== product.id).slice(0, 4);
+  const related = mockProducts.filter(p => p.category === product.category && p.id !== product.id && p.active !== false).slice(0, 4);
   const reviews = getProductReviews(product.id);
   const rating = getProductRating(product.id);
   const images = product.images.length > 1 ? product.images : [product.image, product.image];
-  const lowStock = product.inStock && (Math.floor(Math.random() * 10) + 1 <= 5); // Simulated
 
   const handleAddToCart = () => {
+    if (!isAuthenticated) {
+      setPendingProduct(product);
+      setShowLoginModal(true);
+      return;
+    }
     for (let i = 0; i < quantity; i++) addToCart(product);
   };
 
   const handleBuyNow = () => {
+    if (!isAuthenticated) {
+      setPendingProduct(product);
+      setShowLoginModal(true);
+      return;
+    }
     for (let i = 0; i < quantity; i++) addToCart(product);
     navigate('/cart');
   };
@@ -79,7 +94,14 @@ const ProductDetail = () => {
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <main className="container flex-1 py-6 md:py-8">
-        <BackButton label="Back to products" to="/" />
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-2 text-xs text-muted-foreground mb-4">
+          <Link to="/" className="hover:text-brand transition-colors">Home</Link>
+          <span>/</span>
+          <Link to={`/?category=${product.category}`} className="hover:text-brand transition-colors capitalize">{product.category}</Link>
+          <span>/</span>
+          <span className="text-foreground font-medium truncate max-w-[200px]">{product.name}</span>
+        </div>
 
         <div className="grid md:grid-cols-2 gap-6 lg:gap-10">
           {/* Image Gallery */}
@@ -101,7 +123,6 @@ const ProductDetail = () => {
                 <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-brand text-xs font-bold text-primary-foreground">{discount}% OFF</div>
               )}
             </div>
-            {/* Thumbnails */}
             <div className="flex gap-2 overflow-x-auto pb-1">
               {images.map((img, i) => (
                 <button key={i} onClick={() => setSelectedImage(i)}
@@ -138,16 +159,20 @@ const ProductDetail = () => {
             <p className="text-muted-foreground leading-relaxed text-sm md:text-base">{product.description}</p>
 
             {/* Stock status */}
-            {product.inStock ? (
+            {isInStock ? (
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-success" />
                 <span className="text-sm font-medium text-success">In Stock</span>
-                {lowStock && <span className="text-xs font-bold text-warning flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Only few left!</span>}
+                {lowStock && (
+                  <span className="text-xs font-bold text-warning flex items-center gap-1">
+                    <AlertTriangle className="h-3 w-3" /> Only {stock} left!
+                  </span>
+                )}
               </div>
             ) : (
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-destructive" />
-                <span className="text-sm font-medium text-destructive">Out of Stock</span>
+                <span className="text-sm font-medium text-destructive">Currently Out of Stock</span>
               </div>
             )}
 
@@ -158,22 +183,25 @@ const ProductDetail = () => {
                   <Minus className="h-4 w-4" />
                 </button>
                 <span className="h-11 w-14 flex items-center justify-center font-semibold border-x border-border">{quantity}</span>
-                <button onClick={() => setQuantity(q => q + 1)} className="h-11 w-11 flex items-center justify-center hover:bg-muted transition-colors">
+                <button onClick={() => setQuantity(q => Math.min(q + 1, maxQty))}
+                  disabled={quantity >= maxQty}
+                  className="h-11 w-11 flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  title={quantity >= maxQty ? `Maximum ${maxQty} units allowed` : undefined}>
                   <Plus className="h-4 w-4" />
                 </button>
               </div>
-              <button onClick={handleAddToCart} disabled={!product.inStock}
+              <button onClick={handleAddToCart} disabled={!isInStock}
                 className="flex-1 flex items-center justify-center gap-2 h-11 rounded-xl bg-brand text-primary-foreground font-semibold shadow-brand hover:bg-brand-dark transition-colors disabled:opacity-50">
                 <ShoppingCart className="h-5 w-5" /> Add to Cart
               </button>
-              <button onClick={handleBuyNow} disabled={!product.inStock}
+              <button onClick={handleBuyNow} disabled={!isInStock}
                 className="flex-1 flex items-center justify-center gap-2 h-11 rounded-xl bg-secondary text-secondary-foreground font-semibold hover:bg-secondary/80 transition-colors disabled:opacity-50">
                 <Zap className="h-5 w-5" /> Buy Now
               </button>
             </div>
 
             {/* Specs */}
-            <details className="group">
+            <details className="group" open>
               <summary className="flex items-center justify-between cursor-pointer py-3 border-t border-border text-sm font-semibold">
                 Specifications
                 <ChevronLeft className="h-4 w-4 -rotate-90 group-open:rotate-90 transition-transform" />
@@ -192,7 +220,7 @@ const ProductDetail = () => {
             <div className="grid grid-cols-3 gap-3 pt-3 border-t border-border">
               <div className="text-center">
                 <Truck className="h-5 w-5 mx-auto mb-1 text-brand" />
-                <p className="text-[10px] text-muted-foreground">Free Delivery</p>
+                <p className="text-[10px] text-muted-foreground">Free Delivery ₹499+</p>
               </div>
               <div className="text-center">
                 <Shield className="h-5 w-5 mx-auto mb-1 text-brand" />
@@ -248,11 +276,13 @@ const ProductDetail = () => {
                   Write a Review
                 </button>
               )}
+              {!isAuthenticated && (
+                <p className="text-xs text-center text-muted-foreground">Sign in to write a review</p>
+              )}
             </div>
 
             {/* Reviews List */}
             <div className="md:col-span-2 space-y-4">
-              {/* Review Form */}
               <AnimatePresence>
                 {showReviewForm && (
                   <motion.form initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
@@ -286,27 +316,34 @@ const ProductDetail = () => {
                   <p className="text-sm mt-1">Be the first to review this product</p>
                 </div>
               ) : (
-                reviews.map(review => (
-                  <div key={review.id} className="bg-card rounded-xl border border-border p-5 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-full bg-brand/10 flex items-center justify-center text-xs font-bold text-brand">
-                          {review.userName[0]}
+                <>
+                  {reviews.slice(0, 5).map(review => (
+                    <div key={review.id} className="bg-card rounded-xl border border-border p-5 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="h-8 w-8 rounded-full bg-brand/10 flex items-center justify-center text-xs font-bold text-brand">
+                            {review.userName[0]}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold">{review.userName}</p>
+                            <p className="text-[10px] text-muted-foreground">{new Date(review.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-sm font-semibold">{review.userName}</p>
-                          <p className="text-[10px] text-muted-foreground">{new Date(review.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                        <div className="flex gap-0.5">
+                          {[1, 2, 3, 4, 5].map(s => (
+                            <Star key={s} className={`h-3.5 w-3.5 ${s <= review.rating ? 'text-brand fill-brand' : 'text-muted-foreground/20'}`} />
+                          ))}
                         </div>
                       </div>
-                      <div className="flex gap-0.5">
-                        {[1, 2, 3, 4, 5].map(s => (
-                          <Star key={s} className={`h-3.5 w-3.5 ${s <= review.rating ? 'text-brand fill-brand' : 'text-muted-foreground/20'}`} />
-                        ))}
-                      </div>
+                      <p className="text-sm text-muted-foreground leading-relaxed">{review.text}</p>
                     </div>
-                    <p className="text-sm text-muted-foreground leading-relaxed">{review.text}</p>
-                  </div>
-                ))
+                  ))}
+                  {reviews.length > 5 && (
+                    <button className="w-full h-10 rounded-lg border border-border text-sm font-semibold hover:bg-muted transition-colors">
+                      Load More Reviews ({reviews.length - 5} more)
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -315,7 +352,7 @@ const ProductDetail = () => {
         {/* Related */}
         {related.length > 0 && (
           <section className="mt-12 md:mt-16">
-            <h2 className="font-display text-xl md:text-2xl font-bold mb-5">Similar Products</h2>
+            <h2 className="font-display text-xl md:text-2xl font-bold mb-5">You May Also Like</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
               {related.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
             </div>

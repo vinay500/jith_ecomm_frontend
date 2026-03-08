@@ -1,7 +1,8 @@
 import { Product } from '@/types/product';
 import { Star, ShoppingCart, Zap } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
-import { Link } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 
 interface ProductCardProps {
@@ -10,8 +11,35 @@ interface ProductCardProps {
 }
 
 const ProductCard = ({ product, index = 0 }: ProductCardProps) => {
-  const { addToCart } = useCart();
+  const { addToCart, setShowLoginModal, setPendingProduct } = useCart();
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
   const discount = Math.round(((product.mrp - product.sellingPrice) / product.mrp) * 100);
+
+  const handleAddToCart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isAuthenticated) {
+      setPendingProduct(product);
+      setShowLoginModal(true);
+      return;
+    }
+    if (product.inStock) addToCart(product);
+  };
+
+  const handleBuyNow = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isAuthenticated) {
+      setPendingProduct(product);
+      setShowLoginModal(true);
+      return;
+    }
+    if (product.inStock) {
+      addToCart(product);
+      navigate('/cart');
+    }
+  };
 
   return (
     <motion.div
@@ -67,18 +95,19 @@ const ProductCard = ({ product, index = 0 }: ProductCardProps) => {
         {/* Actions */}
         <div className="flex gap-2 pt-1">
           <button
-            onClick={() => product.inStock && addToCart(product)}
+            onClick={handleAddToCart}
             disabled={!product.inStock}
             className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-lg bg-brand text-primary-foreground text-sm font-semibold hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <ShoppingCart className="h-3.5 w-3.5" /> Add
           </button>
-          <Link
-            to={`/product/${product.id}`}
-            className="flex items-center justify-center gap-1.5 h-9 px-4 rounded-lg border border-brand text-brand text-sm font-semibold hover:bg-brand hover:text-primary-foreground transition-colors"
+          <button
+            onClick={handleBuyNow}
+            disabled={!product.inStock}
+            className="flex items-center justify-center gap-1.5 h-9 px-4 rounded-lg border border-brand text-brand text-sm font-semibold hover:bg-brand hover:text-primary-foreground transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Zap className="h-3.5 w-3.5" /> Buy
-          </Link>
+          </button>
         </div>
       </div>
     </motion.div>

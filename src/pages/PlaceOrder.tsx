@@ -7,51 +7,48 @@ import BackButton from '@/components/BackButton';
 import CheckoutSteps from '@/components/CheckoutSteps';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
+import { getExpectedDeliveryDate } from '@/utils/orderUtils';
 
 const PlaceOrder = () => {
   const navigate = useNavigate();
-  const { items, totalPrice, clearCart } = useCart();
+  const { items, totalPrice, totalSavings, deliveryCharge, grandTotal, clearCart } = useCart();
   const { user } = useAuth();
-  const { placeNewOrder } = useAdmin();
+  const { placeNewOrder, generateNewOrderId } = useAdmin();
   const shipping = JSON.parse(localStorage.getItem('nc_shipping') || '{}');
   const paymentMethod = localStorage.getItem('nc_payment') || 'online';
-  const deliveryCharge = totalPrice >= 499 ? 0 : 49;
+  const expectedDelivery = getExpectedDeliveryDate();
 
   const placeOrder = () => {
-    const orderId = `ORD-${Date.now()}`;
+    const orderId = generateNewOrderId();
     
-    // Create real order in admin context
-    if (placeNewOrder) {
-      placeNewOrder({
-        id: orderId,
-        userId: user?.id || 'guest',
-        items: items.map(({ product, quantity }) => ({
-          productId: product.id,
-          name: product.name,
-          price: product.sellingPrice,
-          quantity,
-          image: product.image,
-        })),
-        totalPrice: totalPrice + deliveryCharge,
-        shippingAddress: {
-          fullName: shipping.fullName || shipping.name || '',
-          address: shipping.address || '',
-          city: shipping.city || '',
-          state: shipping.state || '',
-          pincode: shipping.pincode || '',
-          phone: shipping.phone || '',
-        },
-        paymentMethod: paymentMethod as 'online' | 'cod',
-        isPaid: paymentMethod === 'online',
-        paidAt: paymentMethod === 'online' ? new Date().toISOString() : undefined,
-        status: 'confirmed',
-        createdAt: new Date().toISOString(),
-      });
-    }
+    placeNewOrder({
+      id: orderId,
+      userId: user?.id || 'guest',
+      items: items.map(({ product, quantity }) => ({
+        productId: product.id,
+        name: product.name,
+        price: product.sellingPrice,
+        quantity,
+        image: product.image,
+      })),
+      totalPrice: grandTotal,
+      shippingAddress: {
+        fullName: shipping.fullName || shipping.name || '',
+        address: shipping.address || '',
+        city: shipping.city || '',
+        state: shipping.state || '',
+        pincode: shipping.pincode || '',
+        phone: shipping.phone || '',
+      },
+      paymentMethod: paymentMethod as 'online' | 'cod',
+      isPaid: paymentMethod === 'online',
+      paidAt: paymentMethod === 'online' ? new Date().toISOString() : undefined,
+      status: 'confirmed',
+      createdAt: new Date().toISOString(),
+    });
 
-    // SMS simulation
     toast.success(`Order ${orderId} placed successfully!`, { duration: 5000 });
-    toast.info(`SMS sent: "Hi ${user?.name || 'Customer'}, your order #${orderId} has been placed! Total: ₹${(totalPrice + deliveryCharge).toLocaleString()}"`, { duration: 6000 });
+    toast.info(`📱 SMS: "Hi ${user?.name || 'Customer'}, your order #${orderId} is confirmed! Total: ₹${grandTotal.toLocaleString()}. Expected delivery by ${expectedDelivery.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}."`, { duration: 6000 });
     
     clearCart();
     localStorage.removeItem('nc_shipping');
@@ -75,6 +72,7 @@ const PlaceOrder = () => {
               <h2 className="font-display font-bold">Shipping</h2>
               <p className="text-sm text-muted-foreground">{shipping.fullName}, {shipping.address}, {shipping.city}, {shipping.state} - {shipping.pincode}</p>
               <p className="text-sm text-muted-foreground">Phone: {shipping.phone}</p>
+              <p className="text-xs text-success font-medium">📅 Expected delivery by {expectedDelivery.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
             </div>
             <div className="bg-card rounded-xl border border-border p-5 space-y-2">
               <h2 className="font-display font-bold">Payment</h2>
@@ -100,13 +98,13 @@ const PlaceOrder = () => {
             <div className="text-sm space-y-2">
               <div className="flex justify-between"><span className="text-muted-foreground">Items</span><span>₹{totalPrice.toLocaleString()}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Delivery</span><span className={deliveryCharge === 0 ? 'text-success font-semibold' : ''}>{deliveryCharge === 0 ? 'FREE' : `₹${deliveryCharge}`}</span></div>
-              <div className="flex justify-between text-xs text-success"><span>You save</span><span>₹{items.reduce((s, i) => s + (i.product.mrp - i.product.sellingPrice) * i.quantity, 0).toLocaleString()}</span></div>
+              <div className="flex justify-between text-xs text-success"><span>You save</span><span>₹{totalSavings.toLocaleString()}</span></div>
               <div className="border-t border-border pt-2 flex justify-between font-bold">
-                <span>Total</span><span className="font-display text-lg">₹{(totalPrice + deliveryCharge).toLocaleString()}</span>
+                <span>Total</span><span className="font-display text-lg">₹{grandTotal.toLocaleString()}</span>
               </div>
             </div>
             <button onClick={placeOrder} className="w-full h-11 rounded-xl bg-brand text-primary-foreground font-semibold hover:bg-brand-dark transition-colors shadow-brand">
-              {paymentMethod === 'cod' ? 'Place Order (COD)' : 'Pay & Place Order'}
+              {paymentMethod === 'cod' ? 'Place Order (COD)' : `Pay ₹${grandTotal.toLocaleString()} & Place Order`}
             </button>
           </div>
         </motion.div>

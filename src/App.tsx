@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { AdminProvider } from "@/context/AdminContext";
 import { ReviewProvider } from "@/context/ReviewContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import LoginModal from "@/components/LoginModal";
 
 // Pages
 import Index from "./pages/Index";
@@ -71,6 +72,7 @@ const App = () => (
         <CartProvider>
           <Toaster />
           <Sonner />
+          <LoginModal />
           <BrowserRouter>
             <ErrorBoundary>
               <Routes>
