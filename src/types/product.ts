@@ -10,6 +10,7 @@ export interface Product {
   image: string;
   images: string[];
   inStock: boolean;
+  active: boolean;
   specs: Record<string, string>;
   tags: string[];
 }
