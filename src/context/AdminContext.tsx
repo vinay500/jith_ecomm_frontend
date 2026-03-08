@@ -3,7 +3,8 @@ import { Product } from '@/types/product';
 import { mockProducts } from '@/mockData/products';
 import { mockOrders, Order } from '@/mockData/orders';
 import { toast } from 'sonner';
-import { generateOrderId } from '@/utils/orderUtils';
+import { generateOrderId, getExpectedDeliveryDate } from '@/utils/orderUtils';
+import { sendSMS } from '@/services/smsService';
 
 export interface Purchase {
   id: string;
@@ -157,16 +158,20 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }));
     const order = orders.find(o => o.id === id);
     if (order) {
-      const msgs: Record<string, string> = {
-        shipped: `Your order #${id} has been shipped! Expected delivery in 3-5 business days.`,
-        out_for_delivery: `Your order #${id} is out for delivery today.`,
-        delivered: `Your order #${id} has been delivered. Thank you!`,
-        cancelled: `Your order #${id} has been cancelled.`,
+      const customer = users.find(u => u.id === order.userId || u.name === order.customerName);
+      const mobile = customer?.phone || '9876543210';
+      const name = order.customerName || customer?.name || 'Customer';
+      const expectedDate = getExpectedDeliveryDate().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+
+      const smsMap: Record<string, () => void> = {
+        shipped: () => sendSMS('order_shipped', { customerName: name, mobile, orderId: id, expectedDate }),
+        out_for_delivery: () => sendSMS('out_for_delivery', { customerName: name, mobile, orderId: id }),
+        delivered: () => sendSMS('delivered', { customerName: name, mobile, orderId: id }),
       };
-      if (msgs[status]) toast.info(`📱 SMS: "${msgs[status]}"`, { duration: 4000 });
+      smsMap[status]?.();
     }
     toast.success(`Order ${id} → ${status.replace(/_/g, ' ')}`);
-  }, [orders]);
+  }, [orders, users]);
 
   const assignDeliveryBoy = useCallback((orderId: string, deliveryBoyId: string) => {
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, deliveryBoyId } : o));
@@ -272,24 +277,42 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             return { ...prev, [item.productId]: newStock };
           });
         });
-        if (order?.paymentMethod === 'online') {
-          toast.info('📱 SMS: "Your return has been approved. Refund of ₹' + order.totalPrice.toLocaleString() + ' will be processed in 5-7 business days."', { duration: 6000 });
+        if (order) {
+          const customer = users.find(u => u.id === order.userId || u.name === order.customerName);
+          sendSMS('return_approved', {
+            customerName: order.customerName || customer?.name || 'Customer',
+            mobile: customer?.phone || '9876543210',
+            orderId: req.orderId,
+            amount: order.totalPrice,
+          });
         }
       }
     } else {
       const req = returnRequests.find(r => r.id === id);
       if (req) {
-        toast.info(`📱 SMS: "Your return request for order ${req.orderId} has been rejected. Reason: ${notes || 'Does not meet return policy.'}"`);
+        const order = orders.find(o => o.id === req.orderId);
+        const customer = users.find(u => u.id === order?.userId || u.name === order?.customerName);
+        sendSMS('return_rejected', {
+          customerName: order?.customerName || customer?.name || 'Customer',
+          mobile: customer?.phone || '9876543210',
+          orderId: req.orderId,
+        });
       }
     }
     toast.success(`Return ${action}`);
-  }, [returnRequests, orders]);
+  }, [returnRequests, orders, users]);
 
   const markDelivered = useCallback((orderId: string, proof?: string) => {
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: 'delivered' as const, deliveredAt: new Date().toISOString(), isPaid: true, deliveryProof: proof } : o));
+    const order = orders.find(o => o.id === orderId);
+    const customer = users.find(u => u.id === order?.userId || u.name === order?.customerName);
+    sendSMS('delivered', {
+      customerName: order?.customerName || customer?.name || 'Customer',
+      mobile: customer?.phone || '9876543210',
+      orderId,
+    });
     toast.success(`Order ${orderId} marked as delivered`);
-    toast.info(`📱 SMS: "Your order #${orderId} has been delivered. Thank you for shopping with NC Techvastra!"`, { duration: 4000 });
-  }, []);
+  }, [orders, users]);
 
   const markFailedDelivery = useCallback((orderId: string, reason: string) => {
     toast.error(`Delivery failed for ${orderId}: ${reason}`);
@@ -322,13 +345,18 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ...prev, [item.productId]: newStock };
       });
     });
-    toast.success(`Order ${orderId} cancelled`);
-    if (order?.paymentMethod === 'online' && order?.isPaid) {
-      toast.info(`📱 SMS: "Your order #${orderId} has been cancelled. Refund of ₹${order.totalPrice.toLocaleString()} will be processed in 5-7 business days via Razorpay."`, { duration: 5000 });
-    } else {
-      toast.info(`📱 SMS: "Your order #${orderId} has been cancelled."`, { duration: 4000 });
+    if (order) {
+      const customer = users.find(u => u.id === order.userId || u.name === order.customerName);
+      sendSMS('cancelled', {
+        customerName: order.customerName || customer?.name || 'Customer',
+        mobile: customer?.phone || '9876543210',
+        orderId,
+        amount: order.totalPrice,
+        isOnlinePayment: order.paymentMethod === 'online' && order.isPaid,
+      });
     }
-  }, [orders]);
+    toast.success(`Order ${orderId} cancelled`);
+  }, [orders, users]);
 
   return (
     <AdminContext.Provider value={{
