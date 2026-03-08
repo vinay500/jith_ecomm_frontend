@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { mockOrders } from '@/mockData/orders';
 import PageWrapper from '@/components/PageWrapper';
+import BackButton from '@/components/BackButton';
 import { motion } from 'framer-motion';
 import { Package, ChevronRight } from 'lucide-react';
 
@@ -17,6 +18,7 @@ const statusColors: Record<string, string> = {
 const MyOrders = () => (
   <PageWrapper>
     <div className="container max-w-3xl py-10">
+      <BackButton label="Back" />
       <h1 className="font-display text-2xl font-bold mb-6 flex items-center gap-2">
         <Package className="h-6 w-6 text-brand" /> My Orders
       </h1>

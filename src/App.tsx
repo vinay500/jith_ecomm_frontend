@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { CartProvider } from "@/context/CartContext";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { AdminProvider } from "@/context/AdminContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
 
 // Pages
@@ -54,6 +55,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <AuthProvider>
+        <AdminProvider>
         <CartProvider>
           <Toaster />
           <Sonner />
@@ -97,6 +99,7 @@ const App = () => (
             </ErrorBoundary>
           </BrowserRouter>
         </CartProvider>
+        </AdminProvider>
       </AuthProvider>
     </TooltipProvider>
   </QueryClientProvider>

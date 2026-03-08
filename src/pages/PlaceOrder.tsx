@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '@/context/CartContext';
 import PageWrapper from '@/components/PageWrapper';
+import BackButton from '@/components/BackButton';
 import CheckoutSteps from '@/components/CheckoutSteps';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
@@ -29,7 +30,7 @@ const PlaceOrder = () => {
   return (
     <PageWrapper>
       <div className="container max-w-3xl py-10">
-        <CheckoutSteps currentStep={4} />
+        <BackButton label="Back to Payment" to="/payment" />
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="grid md:grid-cols-3 gap-6">
           {/* Details */}
           <div className="md:col-span-2 space-y-4">

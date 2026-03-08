@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageWrapper from '@/components/PageWrapper';
+import BackButton from '@/components/BackButton';
 import CheckoutSteps from '@/components/CheckoutSteps';
 import { motion } from 'framer-motion';
 import { MapPin } from 'lucide-react';
@@ -20,7 +21,7 @@ const Shipping = () => {
   return (
     <PageWrapper>
       <div className="container max-w-lg py-10">
-        <CheckoutSteps currentStep={2} />
+        <BackButton label="Back to Cart" to="/cart" />
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-card rounded-2xl border border-border shadow-card p-8 space-y-6">
           <div className="flex items-center gap-2">
             <MapPin className="h-5 w-5 text-brand" />

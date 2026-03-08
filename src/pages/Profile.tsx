@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import PageWrapper from '@/components/PageWrapper';
+import BackButton from '@/components/BackButton';
 import { motion } from 'framer-motion';
 import { User, Mail, Phone, Shield, Save } from 'lucide-react';
 
@@ -19,6 +20,7 @@ const Profile = () => {
   return (
     <PageWrapper>
       <div className="container max-w-lg py-10">
+        <BackButton label="Back" />
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-card rounded-2xl border border-border shadow-card p-8 space-y-6">
           <div className="flex items-center gap-4">
             <div className="h-16 w-16 rounded-full bg-brand/10 flex items-center justify-center">
