@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Eye, EyeOff, Mail, KeyRound, ShieldCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -8,6 +8,7 @@ import BackButton from '@/components/BackButton';
 type Step = 'email' | 'otp' | 'reset';
 
 const ForgotPassword = () => {
+  const navigate = useNavigate();
   const { forgotPassword, verifyOTP, resetPassword } = useAuth();
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
