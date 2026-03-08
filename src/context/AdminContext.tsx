@@ -122,6 +122,10 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const getProductStock = useCallback((productId: string) => stockMap[productId] ?? 0, [stockMap]);
 
+  // Helper to get customer name from order
+  const getOrderCustomerName = (order: Order) => order.shippingAddress?.fullName || 'Customer';
+  const getOrderCustomerPhone = (order: Order) => order.shippingAddress?.phone || '9876543210';
+
   const generateNewOrderId = useCallback(() => generateOrderId(), []);
 
   const addProduct = useCallback((p: Omit<Product, 'id'>) => {
@@ -158,9 +162,9 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }));
     const order = orders.find(o => o.id === id);
     if (order) {
-      const customer = users.find(u => u.id === order.userId || u.name === order.customerName);
-      const mobile = customer?.phone || '9876543210';
-      const name = order.customerName || customer?.name || 'Customer';
+      const mobile = getOrderCustomerPhone(order);
+      const name = getOrderCustomerName(order);
+      const expectedDate = getExpectedDeliveryDate().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
       const expectedDate = getExpectedDeliveryDate().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 
       const smsMap: Record<string, () => void> = {
