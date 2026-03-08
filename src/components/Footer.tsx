@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 const Footer = () => (
   <footer className="bg-secondary text-secondary-foreground/70 mt-16">
     <div className="container py-12 grid grid-cols-2 md:grid-cols-4 gap-8">
@@ -11,27 +13,27 @@ const Footer = () => (
       <div>
         <h4 className="font-display font-semibold text-secondary-foreground mb-3 text-sm">Shop</h4>
         <ul className="space-y-2 text-sm">
-          <li className="hover:text-brand transition-colors cursor-pointer">Earphones</li>
-          <li className="hover:text-brand transition-colors cursor-pointer">Massagers</li>
-          <li className="hover:text-brand transition-colors cursor-pointer">New Arrivals</li>
-          <li className="hover:text-brand transition-colors cursor-pointer">Best Sellers</li>
+          <li><Link to="/?category=earphones" className="hover:text-brand transition-colors">Earphones</Link></li>
+          <li><Link to="/?category=massagers" className="hover:text-brand transition-colors">Massagers</Link></li>
+          <li><Link to="/new-arrivals" className="hover:text-brand transition-colors">New Arrivals</Link></li>
+          <li><Link to="/deals" className="hover:text-brand transition-colors">Best Deals</Link></li>
         </ul>
       </div>
       <div>
         <h4 className="font-display font-semibold text-secondary-foreground mb-3 text-sm">Support</h4>
         <ul className="space-y-2 text-sm">
-          <li className="hover:text-brand transition-colors cursor-pointer">Contact Us</li>
-          <li className="hover:text-brand transition-colors cursor-pointer">Returns</li>
-          <li className="hover:text-brand transition-colors cursor-pointer">Shipping</li>
-          <li className="hover:text-brand transition-colors cursor-pointer">FAQ</li>
+          <li><Link to="/contact" className="hover:text-brand transition-colors">Contact Us</Link></li>
+          <li><Link to="/returns" className="hover:text-brand transition-colors">Returns</Link></li>
+          <li><Link to="/shipping-info" className="hover:text-brand transition-colors">Shipping</Link></li>
+          <li><Link to="/faq" className="hover:text-brand transition-colors">FAQ</Link></li>
         </ul>
       </div>
       <div>
         <h4 className="font-display font-semibold text-secondary-foreground mb-3 text-sm">Legal</h4>
         <ul className="space-y-2 text-sm">
-          <li className="hover:text-brand transition-colors cursor-pointer">Privacy Policy</li>
-          <li className="hover:text-brand transition-colors cursor-pointer">Terms of Service</li>
-          <li className="hover:text-brand transition-colors cursor-pointer">Refund Policy</li>
+          <li><Link to="/privacy-policy" className="hover:text-brand transition-colors">Privacy Policy</Link></li>
+          <li><Link to="/terms-of-service" className="hover:text-brand transition-colors">Terms of Service</Link></li>
+          <li><Link to="/refund-policy" className="hover:text-brand transition-colors">Refund Policy</Link></li>
         </ul>
       </div>
     </div>

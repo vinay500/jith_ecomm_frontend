@@ -25,6 +25,10 @@ import OrderScreen from "./pages/OrderScreen";
 import MyOrders from "./pages/MyOrders";
 import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
+import ContactUs from "./pages/ContactUs";
+import FAQ from "./pages/FAQ";
+import InfoPage from "./pages/InfoPage";
+import DealsPage from "./pages/DealsPage";
 
 // Admin
 import AdminDashboard from "./pages/admin/Dashboard";
@@ -76,6 +80,17 @@ const App = () => (
                 <Route path="/admin/login" element={<AdminLogin />} />
                 <Route path="/delivery/login" element={<DeliveryLogin />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
+
+                {/* Info Pages */}
+                <Route path="/contact" element={<ContactUs />} />
+                <Route path="/faq" element={<FAQ />} />
+                <Route path="/privacy-policy" element={<InfoPage slug="privacy-policy" />} />
+                <Route path="/terms-of-service" element={<InfoPage slug="terms-of-service" />} />
+                <Route path="/refund-policy" element={<InfoPage slug="refund-policy" />} />
+                <Route path="/shipping-info" element={<InfoPage slug="shipping-info" />} />
+                <Route path="/returns" element={<InfoPage slug="returns-info" />} />
+                <Route path="/deals" element={<DealsPage type="deals" />} />
+                <Route path="/new-arrivals" element={<DealsPage type="new-arrivals" />} />
 
                 {/* User Protected */}
                 <Route element={<PrivateRoute />}>
