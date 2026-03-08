@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Eye, EyeOff, Mail, KeyRound, ShieldCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -8,6 +8,7 @@ import BackButton from '@/components/BackButton';
 type Step = 'email' | 'otp' | 'reset';
 
 const ForgotPassword = () => {
+  const navigate = useNavigate();
   const { forgotPassword, verifyOTP, resetPassword } = useAuth();
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
@@ -42,8 +43,11 @@ const ForgotPassword = () => {
     if (password !== confirmPw) { setError('Passwords do not match'); return; }
     if (password.length < 8) { setError('Password must be at least 8 characters'); return; }
     setLoading(true);
-    await resetPassword(email, password);
+    const ok = await resetPassword(email, password);
     setLoading(false);
+    if (ok) {
+      setTimeout(() => navigate('/login'), 1500);
+    }
   };
 
   return (

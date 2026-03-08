@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef } from 'react';
+import { useMemo, useState, useRef, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { mockProducts } from '@/mockData/products';
 import { FilterState, SortOption } from '@/types/product';
@@ -6,7 +6,6 @@ import Navbar from '@/components/Navbar';
 import HeroBanner from '@/components/HeroBanner';
 import FilterBar from '@/components/FilterBar';
 import ProductCard from '@/components/ProductCard';
-import SkeletonCard from '@/components/SkeletonCard';
 import Footer from '@/components/Footer';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -37,6 +36,7 @@ const HorizontalScroll = ({ title, children }: { title: string; children: React.
 const Index = () => {
   const [searchParams] = useSearchParams();
   const categoryParam = searchParams.get('category');
+  const searchQuery = searchParams.get('search') || '';
 
   const [filters, setFilters] = useState<FilterState>({
     category: categoryParam ? [categoryParam] : [],
@@ -46,14 +46,26 @@ const Index = () => {
   });
   const [sort, setSort] = useState<SortOption>('relevance');
 
-  useMemo(() => {
+  // Sync category from URL
+  useEffect(() => {
     if (categoryParam && !filters.category.includes(categoryParam)) {
       setFilters(f => ({ ...f, category: [categoryParam] }));
+    } else if (!categoryParam && filters.category.length > 0) {
+      setFilters(f => ({ ...f, category: [] }));
     }
   }, [categoryParam]);
 
   const filtered = useMemo(() => {
     let result = [...mockProducts];
+    // Search filter
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(p =>
+        p.name.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q)
+      );
+    }
     if (filters.category.length > 0) result = result.filter(p => filters.category.includes(p.category));
     result = result.filter(p => p.sellingPrice >= filters.priceRange[0] && p.sellingPrice <= filters.priceRange[1]);
     if (filters.minRating > 0) result = result.filter(p => p.rating >= filters.minRating);
@@ -66,12 +78,12 @@ const Index = () => {
       default: break;
     }
     return result;
-  }, [filters, sort]);
+  }, [filters, sort, searchQuery]);
 
   const topRated = useMemo(() => [...mockProducts].sort((a, b) => b.rating - a.rating).slice(0, 6), []);
   const bestSellers = useMemo(() => [...mockProducts].sort((a, b) => b.reviewCount - a.reviewCount).slice(0, 6), []);
 
-  const showSections = filters.category.length === 0 && !filters.inStockOnly && filters.minRating === 0;
+  const showSections = !searchQuery && filters.category.length === 0 && !filters.inStockOnly && filters.minRating === 0;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -101,7 +113,7 @@ const Index = () => {
 
         <section>
           <h2 className="font-display text-xl md:text-2xl font-bold mb-4">
-            {showSections ? 'All Products' : 'Products'}
+            {searchQuery ? `Search Results for "${searchQuery}"` : showSections ? 'All Products' : 'Products'}
           </h2>
           <FilterBar filters={filters} sort={sort} onFiltersChange={setFilters} onSortChange={setSort} totalResults={filtered.length} />
           {filtered.length > 0 ? (
@@ -111,7 +123,7 @@ const Index = () => {
           ) : (
             <div className="text-center py-16 md:py-20 text-muted-foreground border-2 border-dashed rounded-2xl mt-5">
               <p className="text-lg font-medium">No products found</p>
-              <p className="text-sm mt-1">Try adjusting your filters</p>
+              <p className="text-sm mt-1">{searchQuery ? `No results for "${searchQuery}". Try different keywords.` : 'Try adjusting your filters'}</p>
             </div>
           )}
         </section>
