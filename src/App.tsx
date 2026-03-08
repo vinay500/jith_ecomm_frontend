@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom
 import { CartProvider } from "@/context/CartContext";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { AdminProvider } from "@/context/AdminContext";
+import { ReviewProvider } from "@/context/ReviewContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
 
 // Pages
@@ -14,6 +15,9 @@ import ProductDetail from "./pages/ProductDetail";
 import CartPage from "./pages/CartPage";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import AdminLogin from "./pages/AdminLogin";
+import DeliveryLogin from "./pages/DeliveryLogin";
+import ForgotPassword from "./pages/ForgotPassword";
 import Shipping from "./pages/Shipping";
 import Payment from "./pages/Payment";
 import PlaceOrder from "./pages/PlaceOrder";
@@ -43,12 +47,12 @@ const PrivateRoute = () => {
 
 const AdminRoute = () => {
   const { user } = useAuth();
-  return user?.role === 'admin' ? <Outlet /> : <Navigate to="/login" replace />;
+  return user?.role === 'admin' ? <Outlet /> : <Navigate to="/admin/login" replace />;
 };
 
 const DeliveryRoute = () => {
   const { user } = useAuth();
-  return user?.role === 'delivery' ? <Outlet /> : <Navigate to="/login" replace />;
+  return user?.role === 'delivery' ? <Outlet /> : <Navigate to="/delivery/login" replace />;
 };
 
 const App = () => (
@@ -56,6 +60,7 @@ const App = () => (
     <TooltipProvider>
       <AuthProvider>
         <AdminProvider>
+        <ReviewProvider>
         <CartProvider>
           <Toaster />
           <Sonner />
@@ -68,6 +73,9 @@ const App = () => (
                 <Route path="/cart" element={<CartPage />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
+                <Route path="/admin/login" element={<AdminLogin />} />
+                <Route path="/delivery/login" element={<DeliveryLogin />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
 
                 {/* User Protected */}
                 <Route element={<PrivateRoute />}>
@@ -99,6 +107,7 @@ const App = () => (
             </ErrorBoundary>
           </BrowserRouter>
         </CartProvider>
+        </ReviewProvider>
         </AdminProvider>
       </AuthProvider>
     </TooltipProvider>
