@@ -31,12 +31,15 @@ import InfoPage from "./pages/InfoPage";
 import DealsPage from "./pages/DealsPage";
 
 // Admin
+import AdminLayout from "./pages/admin/AdminLayout";
 import AdminDashboard from "./pages/admin/Dashboard";
 import ProductList from "./pages/admin/ProductList";
 import ProductEdit from "./pages/admin/ProductEdit";
 import OrderList from "./pages/admin/OrderList";
 import UserList from "./pages/admin/UserList";
 import PurchaseList from "./pages/admin/PurchaseList";
+import DeliveryTeam from "./pages/admin/DeliveryTeam";
+import Returns from "./pages/admin/Returns";
 
 // Delivery
 import DeliveryDashboard from "./pages/delivery/Dashboard";
@@ -102,14 +105,18 @@ const App = () => (
                   <Route path="/profile" element={<Profile />} />
                 </Route>
 
-                {/* Admin */}
+                {/* Admin - with sidebar layout */}
                 <Route element={<AdminRoute />}>
-                  <Route path="/admin/dashboard" element={<AdminDashboard />} />
-                  <Route path="/admin/productlist" element={<ProductList />} />
-                  <Route path="/admin/product/:id/edit" element={<ProductEdit />} />
-                  <Route path="/admin/orderlist" element={<OrderList />} />
-                  <Route path="/admin/userlist" element={<UserList />} />
-                  <Route path="/admin/purchaselist" element={<PurchaseList />} />
+                  <Route element={<AdminLayout />}>
+                    <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                    <Route path="/admin/productlist" element={<ProductList />} />
+                    <Route path="/admin/product/:id/edit" element={<ProductEdit />} />
+                    <Route path="/admin/orderlist" element={<OrderList />} />
+                    <Route path="/admin/userlist" element={<UserList />} />
+                    <Route path="/admin/purchaselist" element={<PurchaseList />} />
+                    <Route path="/admin/delivery-team" element={<DeliveryTeam />} />
+                    <Route path="/admin/returns" element={<Returns />} />
+                  </Route>
                 </Route>
 
                 {/* Delivery */}
