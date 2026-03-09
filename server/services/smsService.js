@@ -14,7 +14,7 @@ class SMSService {
      * @param {string} mobile 
      * @param {string} message 
      */
-    async sendSMS(mobile, message) {
+    async sendSMS(mobile, message, attempt = 1) {
         // We wrap the actual dispatch logic in a non-blocking background queue style execution
         setImmediate(async () => {
             try {
@@ -30,8 +30,18 @@ class SMSService {
                     logger.info(`[SMS - Mock] Successfully delivered to ${mobile}: ${message}`);
                 }
             } catch (error) {
-                // Background errors are logged but safely isolated from crashing the server
-                logger.error(`SMS Dispatch Failed for ${mobile}: ${error.message}`);
+                const maskedMobile = mobile.substring(0, 2) + 'XXXXX' + mobile.substring(mobile.length - 3);
+
+                if (attempt === 1) {
+                    logger.warn(`SMS Dispatch Failed for ${maskedMobile}: ${error.message}. Retrying in 5 seconds...`);
+                    // Retry once after 5 seconds per TRD 11.3
+                    setTimeout(() => {
+                        this.sendSMS(mobile, message, 2);
+                    }, 5000);
+                } else {
+                    // Second failure -> log and abandon
+                    logger.warn(`SMS Dispatch Failed (2nd attempt) for ${maskedMobile}: ${error.message}. Abandoning.`);
+                }
             }
         });
 

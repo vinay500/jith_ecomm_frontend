@@ -10,10 +10,12 @@ const {
 
 const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
+const validateRequest = require('../middleware/validateRequest');
+const { checkoutSchema } = require('../validators/orderValidators');
 
 router.use(protect);
 
-router.route('/checkout').post(checkout);
+router.route('/checkout').post(validateRequest(checkoutSchema), checkout);
 router.route('/myorders').get(getMyOrders);
 router.route('/:id').get(getOrderById);
 router.route('/:id/invoice').get(getInvoice);

@@ -17,6 +17,7 @@ const errorHandler = require('./middleware/errorMiddleware');
 
 // Route files
 const auth = require('./routes/authRoutes');
+const categories = require('./routes/categoryRoutes');
 const products = require('./routes/productRoutes');
 const cart = require('./routes/cartRoutes');
 const purchases = require('./routes/purchaseRoutes');
@@ -35,7 +36,7 @@ const app = express();
 // Assign Correlation ID first in the pipeline
 app.use(assignCorrelationId);
 
-// Security Headers
+// Security Headers (applied once)
 app.use(helmet());
 
 // Gzip Compression
@@ -52,24 +53,37 @@ if (process.env.NODE_ENV === 'development') {
     app.use(morgan('dev'));
 }
 
-// Sanitize data (handled by parameterized queries in Sequelize)
-// app.use(mongoSanitize()); // Removed because we no longer use MongoDB
 
-// Set security headers
-app.use(helmet());
 
-// Rate limiting
+
+// Global rate limiting — TRD 12.2: 100 req / IP / 15 min safety net
 const limiter = rateLimit({
-    windowMs: 10 * 60 * 1000, // 10 mins
-    max: 100
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 100,
+    standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+    legacyHeaders: false,
+    handler: (req, res) => {
+        res.status(429).json({
+            success: false,
+            errorCode: 'RATE_LIMIT_EXCEEDED',
+            message: `Too many requests, please try again in ${Math.ceil(req.rateLimit.resetTime / 1000)} seconds`,
+            correlationId: req.correlationId || null
+        });
+    }
 });
 app.use(limiter);
 
-// Enable CORS
-app.use(cors());
+// Enable CORS — TRD 14.2: restricted to FRONTEND_URL only in production
+app.use(cors({
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true // Required for HttpOnly refresh cookie
+}));
 
 // Mount routers
 app.use('/api/v1/auth', auth);
+app.use('/api/v1/categories', categories);
 app.use('/api/v1/products', products);
 app.use('/api/v1/cart', cart);
 app.use('/api/v1/purchases', purchases);
@@ -91,16 +105,26 @@ app.get('/api/health', (req, res) => {
 
 app.use(errorHandler);
 
-// Port
-const PORT = process.env.PORT || 5000;
+// Export app for Supertest integration tests
+module.exports = app;
 
-const server = app.listen(PORT, () => {
-    logger.info(`Server running in ${process.env.NODE_ENV} mode on port ${PORT}`);
-});
+// Only start the HTTP server when run directly (not when imported by tests)
+if (require.main === module) {
+    const PORT = process.env.PORT || 5000;
+    const server = app.listen(PORT, () => {
+        logger.info(`Server running in ${process.env.NODE_ENV} mode on port ${PORT}`);
+    });
 
-// Handle unhandled promise rejections
-process.on('unhandledRejection', (err, promise) => {
-    logger.error(`Error: ${err.message}`);
-    // Close server & exit process
-    server.close(() => process.exit(1));
-});
+    // Handle unhandled promise rejections — TRD 13.6
+    process.on('unhandledRejection', (err) => {
+        logger.error(`UNHANDLED REJECTION: ${err.message}`, { stack: err.stack });
+        server.close(() => process.exit(1));
+    });
+
+    // Handle uncaught exceptions — TRD 13.6
+    process.on('uncaughtException', (err) => {
+        logger.error(`UNCAUGHT EXCEPTION: ${err.message}`, { stack: err.stack });
+        process.exit(1);
+    });
+}
+

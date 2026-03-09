@@ -44,5 +44,6 @@ exports.verifyPayment = (razorpayOrderId, razorpayPaymentId, signature) => {
         .update(body.toString())
         .digest("hex");
 
-    return expectedSignature === signature;
+    // Use constant-time comparison to prevent timing attacks
+    return crypto.timingSafeEqual(Buffer.from(expectedSignature), Buffer.from(signature));
 };

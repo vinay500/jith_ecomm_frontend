@@ -6,6 +6,8 @@ const {
     clearCart
 } = require('../controllers/cartController');
 const { protect } = require('../middleware/authMiddleware');
+const validateRequest = require('../middleware/validateRequest');
+const { addToCartSchema } = require('../validators/cartValidators');
 
 const router = express.Router();
 
@@ -14,7 +16,7 @@ router.use(protect);
 
 router.route('/')
     .get(getCart)
-    .post(addToCart)
+    .post(validateRequest(addToCartSchema), addToCart)
     .delete(clearCart);
 
 router.route('/:itemId')

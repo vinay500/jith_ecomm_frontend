@@ -68,14 +68,19 @@ exports.receivePurchase = asyncHandler(async (req, res, next) => {
             const product = await Product.findByPk(item.product_id, { lock: t.LOCK.UPDATE, transaction: t });
             if (!product) continue;
 
+            const oldStock = product.stock;
             product.stock += item.quantity;
             await product.save({ transaction: t });
 
             await InventoryLog.create({
                 product_id: product.id,
+                stock_before: oldStock,
+                stock_after: product.stock,
                 change_amount: item.quantity,
                 reason: 'restock',
                 reference_id: purchase.id,
+                reference_type: 'Purchase',
+                performed_by: req.user.id,
                 notes: `Received from supplier ${purchase.supplier_name}`
             }, { transaction: t });
         }

@@ -40,35 +40,19 @@ exports.addReview = asyncHandler(async (req, res, next) => {
         throw new AppError('You have already reviewed this product', 400, 'DUPLICATE_REVIEW');
     }
 
-    // Determine verified purchase logically
-    // To be verified, the user must have an Order containing this product_id that is NOT cancelled or failed
-    const hasPurchased = await Order.findOne({
-        where: {
-            user_id: userId,
-            status: { [Op.notIn]: ['cancelled', 'delivery_failed', 'return_requested', 'returned'] }
-        },
-        // We look inside the JSON order_items array in postgres to find productId
-        // Or simply pull recent orders and map. PostgreSQL jsonb arrays can be queried with @>
-        // Depending on Sequelize support for Dialect-agnostic JSON queries, we fallback to JS level check if complex
+    // TRD 10.1: Verified Purchase Enforcement via Raw PostgreSQL JOIN
+    const [results] = await sequelize.query(`
+        SELECT 1 FROM orders o
+        JOIN LATERAL jsonb_array_elements(o.order_items) AS oi ON true
+        WHERE o.user_id = :userId
+          AND (oi->>'product_id')::uuid = :productId
+          AND o.status = 'delivered'
+        LIMIT 1;
+    `, {
+        replacements: { userId, productId }
     });
 
-    // Instead of raw raw jsonb query, since we snapshot the items, we can safely just fetch the user's successful orders
-    // and see if the product_id exists in any snapshot.
-    let isVerifiedPurchase = false;
-    const userOrders = await Order.findAll({
-        where: {
-            user_id: userId,
-            status: { [Op.notIn]: ['cancelled', 'delivery_failed', 'return_requested', 'returned'] }
-        },
-        attributes: ['order_items']
-    });
-
-    for (const order of userOrders) {
-        if (order.order_items.some(item => item.product_id === productId)) {
-            isVerifiedPurchase = true;
-            break;
-        }
-    }
+    const isVerifiedPurchase = results.length > 0;
 
     const review = await Review.create({
         user_id: userId,

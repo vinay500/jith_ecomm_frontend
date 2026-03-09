@@ -1,7 +1,8 @@
 const { Op } = require('sequelize');
 const asyncHandler = require('../middleware/asyncHandler');
-const { Product, Category, ProductImage, ProductSpec, sequelize } = require('../models');
+const { Product, Category, ProductImage, ProductSpec, sequelize, AdminAuditLog } = require('../models');
 const AppError = require('../utils/AppError');
+const { deleteS3Object } = require('../utils/s3');
 
 // @desc    Get all products (Listing with Keyset Pagination)
 // @route   GET /api/v1/products
@@ -168,7 +169,24 @@ exports.deleteProduct = asyncHandler(async (req, res, next) => {
         throw new AppError('Product not found', 404, 'PRODUCT_NOT_FOUND');
     }
 
+    // Coordinated S3 Deletion: find all associated images first
+    const images = await ProductImage.findAll({ where: { product_id: product.id } });
+
+    // We can delete from S3 in parallel to stay efficient
+    await Promise.all(images.map(img => deleteS3Object(img.s3_key)));
+
     await product.destroy();
+
+    // TRD 8.4: Log High Risk Admin Action
+    await AdminAuditLog.create({
+        admin_user_id: req.user.id,
+        action: 'DELETE_PRODUCT',
+        target_id: product.id,
+        changes: {
+            before: product.toJSON(),
+            after: null
+        }
+    });
 
     res.status(200).json({ success: true, data: {} });
 });

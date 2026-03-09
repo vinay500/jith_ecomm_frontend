@@ -15,6 +15,7 @@ const InventoryLog = require('./InventoryLog');
 const Purchase = require('./Purchase');
 const PurchaseItem = require('./PurchaseItem');
 const Review = require('./Review');
+const AdminAuditLog = require('./AdminAuditLog');
 
 // Relationships
 User.hasMany(Address, { foreignKey: 'user_id' });
@@ -79,5 +80,6 @@ module.exports = {
     InventoryLog,
     Purchase,
     PurchaseItem,
-    Review
+    Review,
+    AdminAuditLog
 };

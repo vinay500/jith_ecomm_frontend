@@ -1,61 +1,70 @@
-const Product = require('../models/Product');
-const InventoryLog = require('../models/InventoryLog');
-const logger = require('../utils/logger');
-const mongoose = require('mongoose');
+const { sequelize, Product, InventoryLog } = require('../models');
+const logger = require('./logger');
 
 /**
- * Update stock for a product and log the change
- * @param {string} productId - ID of the product
- * @param {number} quantityChange - Amount to change (positive or negative)
- * @param {string} changeType - Type of change (INWARD, ORDER, etc.)
- * @param {string} referenceId - ID of the related object (Purchase, Order)
- * @param {string} adminId - ID of the admin making change (optional)
- * @param {string} notes - Optional notes
+ * Atomically update stock for a product and create an immutable audit log.
+ * Must be called inside an existing Sequelize transaction.
+ *
+ * @param {object} opts
+ * @param {string}   opts.productId
+ * @param {number}   opts.change       Positive = add, negative = deduct
+ * @param {string}   opts.reason       'sale' | 'restock' | 'return' | 'adjustment' | 'correction'
+ * @param {string}   opts.referenceId  UUID of the related Order or Purchase
+ * @param {string}   opts.referenceType  'Order' | 'Purchase' | 'Manual'
+ * @param {string}   opts.performedBy  UUID of the user initiating the change
+ * @param {string}   [opts.notes]      Optional free-text note
+ * @param {object}   opts.transaction  The Sequelize transaction object (REQUIRED)
  */
-exports.updateStock = async (productId, quantityChange, changeType, referenceId, adminId = null, notes = '') => {
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
-    try {
-        const product = await Product.findById(productId).session(session);
-
-        if (!product) {
-            throw new Error('Product not found');
-        }
-
-        const previousStock = product.stock;
-        const newStock = previousStock + quantityChange;
-
-        if (newStock < 0) {
-            throw new Error('Insufficient stock');
-        }
-
-        // Update product stock
-        product.stock = newStock;
-        await product.save({ session });
-
-        // Create inventory log
-        await InventoryLog.create([{
-            product: productId,
-            changeType,
-            quantityChange,
-            previousStock,
-            newStock,
-            referenceId,
-            admin: adminId,
-            notes
-        }], { session });
-
-        await session.commitTransaction();
-        session.endSession();
-
-        logger.info(`Stock updated for ${product.name}: ${previousStock} -> ${newStock} (${changeType})`);
-
-        return { success: true, newStock };
-    } catch (error) {
-        await session.abortTransaction();
-        session.endSession();
-        logger.error(`Stock update failed: ${error.message}`);
-        throw error;
+exports.updateStock = async ({
+    productId,
+    change,
+    reason,
+    referenceId,
+    referenceType,
+    performedBy,
+    notes = '',
+    transaction
+}) => {
+    if (!transaction) {
+        throw new Error('updateStock must be called inside a Sequelize transaction');
     }
+
+    // Lock the row to prevent concurrent stock manipulation
+    const product = await Product.findByPk(productId, {
+        lock: transaction.LOCK.UPDATE,
+        transaction
+    });
+
+    if (!product) {
+        throw new Error(`Product ${productId} not found`);
+    }
+
+    const stockBefore = product.stock;
+    const stockAfter = stockBefore + change;
+
+    if (stockAfter < 0) {
+        throw new Error(`Insufficient stock for product ${product.name}. Available: ${stockBefore}, requested: ${Math.abs(change)}`);
+    }
+
+    product.stock = stockAfter;
+    if (change < 0) {
+        product.total_sold = (product.total_sold || 0) + Math.abs(change);
+    }
+    await product.save({ transaction });
+
+    await InventoryLog.create({
+        product_id: productId,
+        stock_before: stockBefore,
+        stock_after: stockAfter,
+        change_amount: change,
+        reason,
+        reference_id: referenceId,
+        reference_type: referenceType,
+        performed_by: performedBy,
+        notes
+    }, { transaction });
+
+    logger.info(`[InventoryService] Stock for "${product.name}": ${stockBefore} → ${stockAfter} (${reason})`);
+
+    return { stockBefore, stockAfter };
 };

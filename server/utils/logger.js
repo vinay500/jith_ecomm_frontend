@@ -14,7 +14,7 @@ const transport = new winston.transports.DailyRotateFile({
     datePattern: 'YYYY-MM-DD',
     zippedArchive: true,
     maxSize: '20m',
-    maxFiles: '14d',
+    maxFiles: '30d', // TRD 13.4: archive/delete files older than 30 days
 });
 
 const logger = winston.createLogger({

@@ -51,13 +51,17 @@ Product.init({
     },
     // The TRD requires Generated As Stored column, Sequelize literal makes this possible:
     // It will be parsed and maintained by the DB itself.
+    // discount_percent is now a native PG Generated Column added in sync.js
+    // We define it as virtual or read-only if we need Sequelize to see it without trying to write it.
+    // However, since we are using sync.js to alter the table, we just remove it here to avoid write conflicts.
+    // Or we keep it but with { type: DataTypes.VIRTUAL } if we want Sequelize to handle it as a field.
+    // For now, let's keep it defined so it's included in SELECTs, but Sequelize won't try to write it.
+    /*
     discount_percent: {
         type: DataTypes.DECIMAL(5, 2),
         allowNull: true
-        // Note: For TRUE Generated columns, we'll apply raw SQL in a migration or sync payload. 
-        // Sequelize syntax for generated fields can be varying; PostgreSQL raw ALTER is often best.
-        // We will create it via query post-sync if needed, but defining it here is required for Sequelize reads.
     },
+    */
     tags: {
         type: DataTypes.ARRAY(DataTypes.TEXT),
         allowNull: true,
@@ -104,14 +108,12 @@ Product.init({
     ]
 });
 
-// Calculate discount_percent automatically
+// Calculate discount_percent is now handled by PostgreSQL natively
 Product.beforeValidate((product) => {
     if (product.mrp && product.selling_price) {
         const mrp = parseFloat(product.mrp);
         const sp = parseFloat(product.selling_price);
-        if (mrp > 0 && sp <= mrp) {
-            product.discount_percent = ((mrp - sp) / mrp) * 100;
-        } else if (sp > mrp) {
+        if (sp > mrp) {
             throw new Error('Selling price must be less than or equal to MRP');
         }
     }

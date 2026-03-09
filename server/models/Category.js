@@ -26,6 +26,10 @@ Category.init({
     image_url: {
         type: DataTypes.STRING,
         allowNull: true
+    },
+    s3_key: {
+        type: DataTypes.STRING,
+        allowNull: true
     }
 }, {
     sequelize,

@@ -17,6 +17,14 @@ InventoryLog.init({
             key: 'id'
         }
     },
+    stock_before: {
+        type: DataTypes.INTEGER,
+        allowNull: false
+    },
+    stock_after: {
+        type: DataTypes.INTEGER,
+        allowNull: false
+    },
     change_amount: {
         type: DataTypes.INTEGER,
         allowNull: false,
@@ -30,6 +38,19 @@ InventoryLog.init({
         type: DataTypes.UUID,
         allowNull: true,
         comment: 'Optional ID linking to the Order or Return making the change'
+    },
+    reference_type: {
+        type: DataTypes.STRING,
+        allowNull: true,
+        comment: 'e.g. Order, Purchase, Return'
+    },
+    performed_by: {
+        type: DataTypes.UUID,
+        allowNull: true,
+        references: {
+            model: 'users',
+            key: 'id'
+        }
     },
     notes: {
         type: DataTypes.STRING,

@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const asyncHandler = require('../middleware/asyncHandler');
 const {
     sequelize, Order, OrderStatusHistory, Product,
-    Cart, CartItem, Payment, InventoryLog
+    Cart, CartItem, Payment, InventoryLog, AdminAuditLog
 } = require('../models');
 const AppError = require('../utils/AppError');
 const razorpayService = require('../services/razorpayService');
@@ -105,15 +105,20 @@ exports.checkout = asyncHandler(async (req, res, next) => {
         for (const item of cart.items) {
             const product = products.find(p => p.id === item.product_id);
 
+            const oldStock = product.stock;
             product.stock -= item.quantity;
             product.total_sold += item.quantity;
             await product.save({ transaction: t });
 
             await InventoryLog.create({
                 product_id: product.id,
+                stock_before: oldStock,
+                stock_after: product.stock,
                 change_amount: -item.quantity,
                 reason: 'sale',
                 reference_id: order.id,
+                reference_type: 'Order',
+                performed_by: userId,
                 notes: `Sold via Order ${order.human_id}`
             }, { transaction: t });
         }
@@ -225,15 +230,20 @@ exports.cancelOrder = asyncHandler(async (req, res, next) => {
         for (const item of order.order_items) {
             const product = await Product.findByPk(item.product_id, { lock: t.LOCK.UPDATE, transaction: t });
             if (product) {
+                const oldStock = product.stock;
                 product.stock += item.quantity;
                 product.total_sold = Math.max(0, product.total_sold - item.quantity);
                 await product.save({ transaction: t });
 
                 await InventoryLog.create({
                     product_id: product.id,
+                    stock_before: oldStock,
+                    stock_after: product.stock,
                     change_amount: item.quantity,
                     reason: 'return',
                     reference_id: order.id,
+                    reference_type: 'Order',
+                    performed_by: req.user.id,
                     notes: `Stock returned from Cancelled Order ${order.human_id}`
                 }, { transaction: t });
             }
