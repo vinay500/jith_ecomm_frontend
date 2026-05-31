@@ -5,33 +5,39 @@ class ProductImage extends Model { }
 
 ProductImage.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
     product_id: {
-        type: DataTypes.UUID,
+        type: DataTypes.INTEGER,
         allowNull: false,
         references: {
             model: 'products',
             key: 'id'
         }
     },
-    url: {
-        type: DataTypes.STRING,
-        allowNull: false,
-        comment: 'Full public S3 URL'
+    variant_id: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        references: {
+            model: 'product_variants',
+            key: 'id'
+        }
     },
-    s3_key: {
-        type: DataTypes.STRING,
-        allowNull: false,
-        comment: 'S3 Key path used for deletion'
+    image_url: {
+        type: DataTypes.STRING(500),
+        allowNull: false
+    },
+    image_type: {
+        type: DataTypes.STRING(20),
+        defaultValue: 'full' // thumbnail, full, etc.
     },
     is_primary: {
         type: DataTypes.BOOLEAN,
         defaultValue: false
     },
-    sort_order: {
+    display_order: {
         type: DataTypes.INTEGER,
         defaultValue: 0
     }
@@ -39,16 +45,9 @@ ProductImage.init({
     sequelize,
     modelName: 'ProductImage',
     tableName: 'product_images',
-    timestamps: false,
-    indexes: [
-        {
-            unique: true,
-            fields: ['product_id'],
-            where: {
-                is_primary: true
-            }
-        }
-    ]
+    timestamps: true,
+    createdAt: 'created_at',
+    updatedAt: 'modified_at'
 });
 
 module.exports = ProductImage;

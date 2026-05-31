@@ -1,21 +1,22 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useAuth, validateEmail } from '@/context/AuthContext';
-import { Eye, EyeOff, LogIn } from 'lucide-react';
+import { useAuth, validatePhone } from '@/context/AuthContext';
+import { LogIn, ArrowRight } from 'lucide-react';
 import PageWrapper from '@/components/PageWrapper';
 import { motion } from 'framer-motion';
 
 const Login = () => {
-  const { login, isAuthenticated, user } = useAuth();
+  const { requestOtp, verifyOtp, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirect = searchParams.get('redirect') || '/';
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPw, setShowPw] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+
+  const [step, setStep] = useState<'request' | 'verify'>('request');
+  const [mobile, setMobile] = useState('');
+  const [lastRequestedMobile, setLastRequestedMobile] = useState(''); // NEW: Remember target number
+  const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
 
   if (isAuthenticated) {
     if (user?.role === 'admin') { navigate('/admin/dashboard', { replace: true }); return null; }
@@ -23,25 +24,43 @@ const Login = () => {
     navigate(redirect, { replace: true }); return null;
   }
 
-  const validate = () => {
-    const e: Record<string, string> = {};
-    if (!validateEmail(email)) e.email = 'Enter a valid email address';
-    if (!password) e.password = 'Password is required';
-    setErrors(e);
-    return Object.keys(e).length === 0;
+  const handleRequestOtp = async (inputMobile: string) => {
+    setError('');
+
+    if (!validatePhone(inputMobile)) {
+      setError('Enter a valid 10-digit mobile number');
+      return;
+    }
+
+    setLoading(true);
+    const result = await requestOtp(inputMobile);
+    setLoading(false);
+
+    if (result.success) {
+      if (result.otp) {
+        window.alert(`[SMS Gateway] Your OTP is: ${result.otp}`);
+      }
+      setLastRequestedMobile(inputMobile); // Remember for verification
+      setMobile(''); // Clear input mobile
+      setOtp(''); // Clear input otp
+      setStep('verify');
+    }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    setError('');
+
+    if (otp.length !== 6) {
+      setError('Enter a valid 6-digit OTP');
+      return;
+    }
+
     setLoading(true);
-    const ok = await login(email, password, rememberMe);
+    const success = await verifyOtp(lastRequestedMobile, otp);
     setLoading(false);
-    if (ok) {
-      const stored = JSON.parse(localStorage.getItem('nc_user') || '{}');
-      if (stored.role === 'admin') navigate('/admin/dashboard', { replace: true });
-      else if (stored.role === 'delivery') navigate('/delivery/dashboard', { replace: true });
-      else navigate(redirect, { replace: true });
+    if (!success) {
+      setOtp(''); // Clear OTP on failure too
     }
   };
 
@@ -50,59 +69,73 @@ const Login = () => {
       <div className="container max-w-md py-12 md:py-16">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-card rounded-2xl border border-border shadow-card p-6 md:p-8 space-y-6">
           <div className="text-center">
-            <h1 className="font-display text-2xl font-bold">Welcome Back</h1>
-            <p className="text-muted-foreground text-sm mt-1">Sign in to your NC Techvastra account</p>
+            <h1 className="font-display text-2xl font-bold">
+              {step === 'request' ? 'Welcome Back' : 'Verify Mobile'}
+            </h1>
+            <p className="text-muted-foreground text-sm mt-1">
+              {step === 'request' ? 'Sign in or register to NC Techvastra' : `Enter the OTP sent to +91 ${lastRequestedMobile}`}
+            </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="text-sm font-medium mb-1 block">Email</label>
-              <input type="email" required value={email} onChange={e => { setEmail(e.target.value); setErrors(p => ({ ...p, email: '' })); }}
-                className={`w-full h-11 px-4 rounded-lg border bg-background text-sm focus:outline-none focus:ring-2 transition-colors ${errors.email ? 'border-destructive focus:ring-destructive/20' : 'border-input focus:border-brand focus:ring-brand/20'}`}
-                placeholder="you@example.com" />
-              {errors.email && <p className="text-xs text-destructive mt-1">{errors.email}</p>}
-            </div>
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-sm font-medium">Password</label>
-                <Link to="/forgot-password" className="text-xs text-brand hover:underline">Forgot Password?</Link>
+          {step === 'request' ? (
+            <form onSubmit={(e) => { e.preventDefault(); handleRequestOtp(mobile); }} className="space-y-4">
+              <div>
+                <label className="text-sm font-medium mb-1 block">Mobile Number</label>
+                <div className="flex">
+                  <span className="inline-flex items-center px-3 border border-r-0 border-input rounded-l-lg bg-muted text-muted-foreground text-sm">+91</span>
+                  <input
+                    type="tel"
+                    required
+                    value={mobile}
+                    onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 10); setMobile(v); setError(''); }}
+                    className={`w-full h-11 px-4 rounded-r-lg border bg-background text-sm focus:outline-none focus:ring-2 transition-colors ${error ? 'border-destructive focus:ring-destructive/20' : 'border-input focus:border-brand focus:ring-brand/20'}`}
+                    placeholder="9000000000"
+                  />
+                </div>
+                {error && <p className="text-xs text-destructive mt-1">{error}</p>}
               </div>
-              <div className="relative">
-                <input type={showPw ? 'text' : 'password'} required value={password} onChange={e => { setPassword(e.target.value); setErrors(p => ({ ...p, password: '' })); }}
-                  className={`w-full h-11 px-4 pr-10 rounded-lg border bg-background text-sm focus:outline-none focus:ring-2 transition-colors ${errors.password ? 'border-destructive focus:ring-destructive/20' : 'border-input focus:border-brand focus:ring-brand/20'}`}
-                  placeholder="••••••••" />
-                <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-3 text-muted-foreground hover:text-foreground transition-colors">
-                  {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+
+              <button type="submit" disabled={loading}
+                className="w-full h-11 rounded-xl bg-brand text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-brand-dark transition-colors disabled:opacity-50">
+                {loading ? 'Sending OTP...' : 'Send OTP'} <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <div>
+                <label className="text-sm font-medium mb-1 block">One Time Password (OTP)</label>
+                <input
+                  type="text"
+                  required
+                  value={otp}
+                  onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 6); setOtp(v); setError(''); }}
+                  className={`w-full h-11 px-4 text-center tracking-[0.5em] text-lg rounded-lg border bg-background focus:outline-none focus:ring-2 transition-colors ${error ? 'border-destructive focus:ring-destructive/20' : 'border-input focus:border-brand focus:ring-brand/20'}`}
+                  placeholder="------"
+                />
+                {error && <p className="text-xs text-destructive mt-1">{error}</p>}
+              </div>
+
+              <button type="submit" disabled={loading}
+                className="w-full h-11 rounded-xl bg-brand text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-brand-dark transition-colors disabled:opacity-50">
+                <LogIn className="h-4 w-4" /> {loading ? 'Verifying...' : 'Verify & Sign In'}
+              </button>
+
+              <div className="flex items-center justify-between pt-2">
+                <button type="button" onClick={() => { setStep('request'); setMobile(''); setOtp(''); }} className="text-xs text-muted-foreground hover:text-foreground">
+                  Change Mobile Number
+                </button>
+                <button type="button" onClick={() => handleRequestOtp(lastRequestedMobile)} disabled={loading} className="text-xs text-brand font-semibold hover:text-brand-dark disabled:opacity-50">
+                  Resend OTP
                 </button>
               </div>
-              {errors.password && <p className="text-xs text-destructive mt-1">{errors.password}</p>}
-            </div>
+            </form>
+          )}
 
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} className="rounded border-border accent-brand" />
-              <span className="text-sm">Remember me</span>
-            </label>
-
-            <button type="submit" disabled={loading}
-              className="w-full h-11 rounded-xl bg-brand text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-brand-dark transition-colors disabled:opacity-50">
-              <LogIn className="h-4 w-4" /> {loading ? 'Signing in...' : 'Sign In'}
-            </button>
-          </form>
-
-          <div className="text-center space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Don't have an account? <Link to="/register" className="text-brand font-semibold hover:underline">Register</Link>
-            </p>
+          <div className="text-center space-y-3 pt-4 border-t border-border">
             <div className="text-xs text-muted-foreground bg-muted rounded-lg p-3 space-y-1">
-              <p className="font-semibold">Demo Credentials:</p>
-              <p>User: user@demo.com / demo123</p>
-              <p>Admin: admin@demo.com / admin123</p>
-              <p>Delivery: delivery@demo.com / delivery123</p>
-            </div>
-            <div className="flex gap-2 justify-center text-xs">
-              <Link to="/admin/login" className="text-brand hover:underline">Admin Login →</Link>
-              <span className="text-muted-foreground">|</span>
-              <Link to="/delivery/login" className="text-brand hover:underline">Delivery Login →</Link>
+              <p className="font-semibold">Demo Information:</p>
+              <p>Type any 10-digit number to register/login.</p>
+              <p>The OTP is always `123456` in local environments.</p>
             </div>
           </div>
         </motion.div>

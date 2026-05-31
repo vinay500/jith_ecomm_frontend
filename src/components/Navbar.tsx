@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingCart, User, Menu, X, LogOut, Package, LayoutDashboard, Truck, ChevronDown } from 'lucide-react';
+import { ShoppingCart, User, Menu, X, LogOut, Package, LayoutDashboard, Truck, ChevronDown, CreditCard } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 import SearchAutocomplete from '@/components/SearchAutocomplete';
@@ -72,9 +72,17 @@ const Navbar = () => {
                       <Link to="/myorders" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-muted transition-colors">
                         <Package className="h-4 w-4 text-muted-foreground" /> My Orders
                       </Link>
+                      <Link to="/mypayments" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-muted transition-colors">
+                        <CreditCard className="h-4 w-4 text-muted-foreground" /> My Payments
+                      </Link>
                       {user?.role === 'admin' && (
                         <Link to="/admin/dashboard" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-muted transition-colors text-brand">
                           <LayoutDashboard className="h-4 w-4" /> Admin Dashboard
+                        </Link>
+                      )}
+                      {user?.role === 'admin' && (
+                        <Link to="/admin/paymentlist" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm hover:bg-muted transition-colors text-brand">
+                          <CreditCard className="h-4 w-4" /> All Payments
                         </Link>
                       )}
                       {user?.role === 'delivery' && (

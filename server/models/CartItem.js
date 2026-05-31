@@ -5,38 +5,34 @@ class CartItem extends Model { }
 
 CartItem.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
     cart_id: {
-        type: DataTypes.UUID,
+        type: DataTypes.INTEGER,
         allowNull: false,
         references: {
             model: 'carts',
             key: 'id'
         }
     },
-    product_id: {
-        type: DataTypes.UUID,
+    variant_id: {
+        type: DataTypes.INTEGER,
         allowNull: false,
         references: {
-            model: 'products',
+            model: 'product_variants',
             key: 'id'
         }
     },
     quantity: {
         type: DataTypes.INTEGER,
         allowNull: false,
-        defaultValue: 1,
-        validate: {
-            min: 1
-        }
+        validate: { min: 1 }
     },
     price_snapshot: {
         type: DataTypes.DECIMAL(10, 2),
-        allowNull: false,
-        comment: 'Price at the time the item was added. Historic only.'
+        allowNull: false
     }
 }, {
     sequelize,
@@ -44,10 +40,7 @@ CartItem.init({
     tableName: 'cart_items',
     timestamps: true,
     createdAt: 'created_at',
-    updatedAt: 'updated_at',
-    indexes: [
-        { unique: true, fields: ['cart_id', 'product_id'] }
-    ]
+    updatedAt: 'modified_at'
 });
 
 module.exports = CartItem;

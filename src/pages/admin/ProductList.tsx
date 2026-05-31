@@ -1,299 +1,381 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useAdmin } from '@/context/AdminContext';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Edit, Trash2, X, Search, Upload, Eye, EyeOff as ToggleOff } from 'lucide-react';
+import { Package, Plus, Search, Loader2, Edit2, Eye, EyeOff, X, ImagePlus } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { toast } from 'sonner';
+import api from '../../services/api';
 
-interface ProductForm {
+interface ProductItem {
+  id: number;
   name: string;
-  category: 'earphones' | 'massagers';
-  description: string;
-  mrp: number;
+  slug: string;
+  brand: string;
+  is_active: boolean;
+  created_at: string;
+  category: string;
+  stock: number;
   sellingPrice: number;
-  rating: number;
-  reviewCount: number;
-  image: string;
-  images: string[];
+  mrp: number;
+  discount: number;
   inStock: boolean;
-  active: boolean;
-  specs: Record<string, string>;
-  tags: string[];
+  variants: any[];
+  images: any[];
 }
 
-const emptyProduct: ProductForm = {
-  name: '', category: 'earphones', description: '', mrp: 0, sellingPrice: 0,
-  rating: 0, reviewCount: 0, image: '', images: [],
-  inStock: false, active: true, specs: {}, tags: [],
-};
-
 const ProductList = () => {
-  const { products, addProduct, deleteProduct, toggleProductActive, getProductStock } = useAdmin();
-  const [showModal, setShowModal] = useState(false);
-  const [form, setForm] = useState(emptyProduct);
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [uploading, setUploading] = useState(false);
-  const [dragActive, setDragActive] = useState(false);
-  const [showInactive, setShowInactive] = useState(false);
-  const [specKey, setSpecKey] = useState('');
-  const [specVal, setSpecVal] = useState('');
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
 
-  const filtered = products
-    .filter(p => showInactive || p.active !== false)
-    .filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
+  // New product form
+  const [newName, setNewName] = useState('');
+  const [newDesc, setNewDesc] = useState('');
+  const [newCatId, setNewCatId] = useState('');
+  const [newBrand, setNewBrand] = useState('');
+  const [newMrp, setNewMrp] = useState('');
+  const [newPrice, setNewPrice] = useState('');
+  const [newStock, setNewStock] = useState('0');
+  const [categories, setCategories] = useState<any[]>([]);
 
-  const simulateS3Upload = (file: File) => {
-    setUploading(true);
-    setTimeout(() => {
-      const fakeS3Url = URL.createObjectURL(file);
-      setForm(f => ({ ...f, image: fakeS3Url, images: [fakeS3Url] }));
-      setUploading(false);
-      toast.success('Image uploaded to storage');
-    }, 1200);
-  };
+  // Image inputs
+  const [imageUrls, setImageUrls] = useState<string[]>(['']);
+  const [primaryImageIdx, setPrimaryImageIdx] = useState(0);
 
-  const handleFileDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragActive(false);
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('image/')) simulateS3Upload(file);
-    else toast.error('Only image files are allowed');
-  };
+  // Variant types (loaded from API based on category)
+  const [variantTypes, setVariantTypes] = useState<any[]>([]);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) simulateS3Upload(file);
-  };
-
-  const addSpec = () => {
-    if (specKey.trim() && specVal.trim()) {
-      setForm(f => ({ ...f, specs: { ...f.specs, [specKey.trim()]: specVal.trim() } }));
-      setSpecKey('');
-      setSpecVal('');
+  const fetchProducts = async () => {
+    try {
+      const params = statusFilter !== 'all' ? `?status=${statusFilter}` : '';
+      const res = await api.get(`/products/admin/list${params}`);
+      if (res.data.success) setProducts(res.data.data);
+    } catch (err) {
+      console.error('Failed to load products', err);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const removeSpec = (key: string) => {
-    setForm(f => {
-      const { [key]: _, ...rest } = f.specs;
-      return { ...f, specs: rest };
-    });
+  const fetchCategories = async () => {
+    try {
+      const res = await api.get('/categories');
+      if (res.data.success) setCategories(res.data.data);
+    } catch (err) { /* ignore */ }
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  useEffect(() => { fetchProducts(); fetchCategories(); }, []);
+  useEffect(() => { setLoading(true); fetchProducts(); }, [statusFilter]);
+
+  // Load variant types when category changes
+  useEffect(() => {
+    if (!newCatId) { setVariantTypes([]); return; }
+    api.get(`/products/variant-types/${newCatId}`)
+      .then(res => { if (res.data.success) setVariantTypes(res.data.data); })
+      .catch(() => setVariantTypes([]));
+  }, [newCatId]);
+
+  const addImageSlot = () => setImageUrls(prev => [...prev, '']);
+  const removeImageSlot = (idx: number) => {
+    setImageUrls(prev => prev.filter((_, i) => i !== idx));
+    if (primaryImageIdx === idx) setPrimaryImageIdx(0);
+    else if (primaryImageIdx > idx) setPrimaryImageIdx(prev => prev - 1);
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name || !form.sellingPrice) { toast.error('Name and price required'); return; }
-    if (!form.image) { toast.error('Please upload a product image'); return; }
-    if (form.sellingPrice > form.mrp) { toast.error('Selling price cannot exceed MRP'); return; }
-    addProduct(form);
-    setForm(emptyProduct);
-    setShowModal(false);
-  };
+    if (!newName.trim()) return;
 
-  const handleDeactivate = (id: string, name: string, isActive: boolean) => {
-    if (window.confirm(`${isActive ? 'Deactivate' : 'Reactivate'} "${name}"?`)) {
-      toggleProductActive(id);
+    // Validate images
+    const validImages = imageUrls.filter(url => url.trim());
+    if (validImages.length === 0) {
+      toast.error('At least one product image URL is required');
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const body: any = {
+        name: newName,
+        description: newDesc,
+        category_id: newCatId ? parseInt(newCatId) : undefined,
+        brand: newBrand || undefined,
+        mrp: newMrp ? parseFloat(newMrp) : undefined,
+        images: validImages.map((url, idx) => ({
+          url,
+          is_primary: idx === primaryImageIdx,
+          display_order: idx
+        })),
+      };
+
+      if (newPrice) {
+        body.variants = [{
+          price: parseFloat(newPrice),
+          compare_at_price: newMrp ? parseFloat(newMrp) : parseFloat(newPrice),
+          stock: parseInt(newStock) || 0,
+          // SKU will be auto-generated by backend
+        }];
+      }
+
+      await api.post('/products', body);
+      toast.success('Product created');
+      setShowCreateForm(false);
+      resetForm();
+      fetchProducts();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Failed to create product');
+    } finally {
+      setCreating(false);
     }
   };
+
+  const resetForm = () => {
+    setNewName(''); setNewDesc(''); setNewCatId(''); setNewBrand('');
+    setNewMrp(''); setNewPrice(''); setNewStock('0');
+    setImageUrls(['']); setPrimaryImageIdx(0);
+  };
+
+  const handleToggleActive = async (product: ProductItem) => {
+    try {
+      await api.put(`/products/${product.slug}`, { is_active: !product.is_active });
+      toast.success(`Product ${product.is_active ? 'deactivated' : 'activated'}`);
+      fetchProducts();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Failed to update product');
+    }
+  };
+
+  const getStockStatus = (product: ProductItem) => {
+    if (product.stock <= 0) return { label: 'Out of Stock', color: 'text-destructive', bg: 'bg-destructive/10' };
+    if (product.stock <= 5) return { label: `Low Stock (${product.stock})`, color: 'text-warning', bg: 'bg-warning/10' };
+    return { label: `In Stock (${product.stock})`, color: 'text-success', bg: 'bg-success/10' };
+  };
+
+  const filtered = products.filter(p =>
+    p.name.toLowerCase().includes(search.toLowerCase())
+  );
+
+  if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-brand" /></div>;
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-6 max-w-[1200px]">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="font-display text-xl md:text-2xl font-bold">Product Master</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">Manage your product catalog • Products start with 0 stock</p>
+    <div className="p-4 md:p-6 lg:p-8 max-w-[1400px]">
+      <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-brand/10 flex items-center justify-center">
+            <Package className="h-5 w-5 text-brand" />
+          </div>
+          <div>
+            <h1 className="font-display text-xl md:text-2xl font-bold">Products</h1>
+            <p className="text-xs text-muted-foreground">{products.length} total</p>
+          </div>
         </div>
-        <button onClick={() => setShowModal(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand text-primary-foreground text-sm font-semibold hover:bg-brand-dark transition-colors shadow-brand">
+        <button onClick={() => setShowCreateForm(!showCreateForm)}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand text-primary-foreground text-sm font-semibold hover:bg-brand-dark transition-colors">
           <Plus className="h-4 w-4" /> Add Product
         </button>
       </div>
 
-      <div className="flex gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products..."
-            className="w-full h-10 pl-10 pr-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
-        </div>
-        <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border bg-card text-sm cursor-pointer hover:bg-muted transition-colors">
-          <input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} className="accent-brand rounded" />
-          <span className="text-xs font-medium whitespace-nowrap">Show Inactive</span>
-        </label>
-      </div>
+      {/* Create Form */}
+      {showCreateForm && (
+        <motion.form initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
+          onSubmit={handleCreate} className="bg-card rounded-xl border border-border p-5 mb-6 space-y-5">
+          <h3 className="font-display font-bold text-sm">New Product</h3>
 
-      <div className="bg-card rounded-xl border border-border shadow-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr className="border-b border-border bg-muted/50 text-left text-muted-foreground">
-              <th className="p-4 font-medium">Product</th><th className="p-4 font-medium">Category</th><th className="p-4 font-medium">Price</th><th className="p-4 font-medium">Stock</th><th className="p-4 font-medium">Status</th><th className="p-4 font-medium">Actions</th>
-            </tr></thead>
-            <tbody>
-              {filtered.map((p, i) => {
-                const stock = getProductStock(p.id);
-                const isActive = p.active !== false;
-                return (
-                  <motion.tr key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.02 }}
-                    className={`border-b border-border last:border-0 hover:bg-muted/30 transition-colors ${!isActive ? 'opacity-50' : ''}`}>
-                    <td className="p-4">
-                      <div className="flex items-center gap-3">
-                        <img src={p.image} alt={p.name} className="h-10 w-10 rounded-lg object-cover" />
-                        <span className="font-medium truncate max-w-[200px]">{p.name}</span>
-                      </div>
-                    </td>
-                    <td className="p-4 capitalize">{p.category}</td>
-                    <td className="p-4">
-                      <span className="font-bold">₹{p.sellingPrice.toLocaleString()}</span>
-                      <span className="text-xs text-muted-foreground line-through ml-1">₹{p.mrp.toLocaleString()}</span>
-                    </td>
-                    <td className="p-4">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${stock > 10 ? 'bg-success/10 text-success' : stock > 0 ? 'bg-warning/10 text-warning' : 'bg-destructive/10 text-destructive'}`}>
-                        {stock} units
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${isActive ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>
-                        {isActive ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <div className="flex gap-1">
-                        <Link to={`/admin/product/${p.id}/edit`} className="p-2 rounded-lg hover:bg-muted transition-colors" title="Edit"><Edit className="h-4 w-4" /></Link>
-                        <button onClick={() => handleDeactivate(p.id, p.name, isActive)} className="p-2 rounded-lg hover:bg-muted transition-colors" title={isActive ? 'Deactivate' : 'Activate'}>
-                          {isActive ? <ToggleOff className="h-4 w-4 text-warning" /> : <Eye className="h-4 w-4 text-success" />}
-                        </button>
-                      </div>
-                    </td>
-                  </motion.tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {filtered.length === 0 && (
-            <div className="text-center py-12 text-muted-foreground">
-              <p className="text-sm font-medium">No products found</p>
+          {/* Basic Info */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <input required placeholder="Product Name *" value={newName} onChange={e => setNewName(e.target.value)}
+              className="px-3 py-2 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none" />
+            <select value={newCatId} onChange={e => setNewCatId(e.target.value)}
+              className="px-3 py-2 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none">
+              <option value="">Select Category</option>
+              {categories.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <input placeholder="Brand" value={newBrand} onChange={e => setNewBrand(e.target.value)}
+              className="px-3 py-2 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none" />
+          </div>
+
+          {/* Pricing & Stock */}
+          <div className="grid sm:grid-cols-3 gap-3">
+            <div>
+              <label className="text-[10px] font-medium text-muted-foreground mb-1 block">MRP (Original Price)</label>
+              <input placeholder="e.g. 4999" type="number" step="0.01" value={newMrp} onChange={e => setNewMrp(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none" />
+            </div>
+            <div>
+              <label className="text-[10px] font-medium text-muted-foreground mb-1 block">Selling Price</label>
+              <input placeholder="e.g. 2499" type="number" step="0.01" value={newPrice} onChange={e => setNewPrice(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none" />
+            </div>
+            <div>
+              <label className="text-[10px] font-medium text-muted-foreground mb-1 block">Initial Stock</label>
+              <input placeholder="0" type="number" value={newStock} onChange={e => setNewStock(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none" />
+            </div>
+          </div>
+
+          {/* Auto SKU notice */}
+          <p className="text-[10px] text-muted-foreground bg-muted/50 p-2 rounded-lg">
+            💡 <strong>SKU</strong> is auto-generated from brand + product name (e.g. NC-PROBASS-X1-01). You can change it later if needed.
+          </p>
+
+          {/* Description */}
+          <textarea placeholder="Description" value={newDesc} onChange={e => setNewDesc(e.target.value)} rows={2}
+            className="w-full px-3 py-2 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none resize-none" />
+
+          {/* Images */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold">Product Images *</label>
+              <button type="button" onClick={addImageSlot}
+                className="flex items-center gap-1 text-xs text-brand font-medium hover:underline">
+                <ImagePlus className="h-3 w-3" /> Add Image
+              </button>
+            </div>
+            {imageUrls.map((url, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <input
+                  placeholder="https://example.com/image.jpg"
+                  value={url} onChange={e => {
+                    const copy = [...imageUrls];
+                    copy[idx] = e.target.value;
+                    setImageUrls(copy);
+                  }}
+                  className="flex-1 px-3 py-2 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none"
+                />
+                <label className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground cursor-pointer whitespace-nowrap">
+                  <input type="radio" name="primaryImage" checked={primaryImageIdx === idx}
+                    onChange={() => setPrimaryImageIdx(idx)} className="h-3 w-3" />
+                  Primary
+                </label>
+                {imageUrls.length > 1 && (
+                  <button type="button" onClick={() => removeImageSlot(idx)}
+                    className="h-8 w-8 rounded-lg flex items-center justify-center text-destructive hover:bg-destructive/10">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Available variant types (info) */}
+          {variantTypes.length > 0 && (
+            <div className="bg-muted/30 p-3 rounded-lg">
+              <p className="text-[10px] font-semibold text-muted-foreground mb-1">Available variant types for this category:</p>
+              <div className="flex flex-wrap gap-1">
+                {variantTypes.map((vt: any) => (
+                  <span key={vt.id} className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-brand/10 text-brand">
+                    {vt.name}: {vt.VariantValues?.map((v: any) => v.value).join(', ') || 'No values'}
+                  </span>
+                ))}
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-1">Multi-variant products can be set up in the Edit page after creation.</p>
             </div>
           )}
+
+          <div className="flex gap-2 justify-end">
+            <button type="button" onClick={() => { setShowCreateForm(false); resetForm(); }} className="px-4 py-2 rounded-lg border border-border text-sm font-medium hover:bg-muted">Cancel</button>
+            <button type="submit" disabled={creating} className="px-4 py-2 rounded-lg bg-brand text-primary-foreground text-sm font-semibold disabled:opacity-50">
+              {creating ? 'Creating...' : 'Create'}
+            </button>
+          </div>
+        </motion.form>
+      )}
+
+      {/* Filters: Search + Status */}
+      <div className="flex gap-3 mb-4 flex-wrap">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+          <input placeholder="Search products..." value={search} onChange={e => setSearch(e.target.value)}
+            className="w-full h-10 pl-10 pr-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none" />
+        </div>
+        <div className="flex rounded-lg border border-border overflow-hidden">
+          {(['all', 'active', 'inactive'] as const).map(s => (
+            <button key={s} onClick={() => setStatusFilter(s)}
+              className={`px-3 py-2 text-xs font-semibold capitalize transition-colors ${statusFilter === s ? 'bg-brand text-primary-foreground' : 'bg-background text-muted-foreground hover:bg-muted'}`}>
+              {s}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Create Product Modal */}
-      <AnimatePresence>
-        {showModal && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowModal(false)}>
-            <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }} onClick={e => e.stopPropagation()}
-              className="bg-card rounded-2xl border border-border shadow-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="font-display text-lg font-bold">New Product</h2>
-                  <p className="text-xs text-muted-foreground">Product will be created with 0 stock. Add stock via Purchases.</p>
-                </div>
-                <button onClick={() => setShowModal(false)} className="p-1 rounded-lg hover:bg-muted"><X className="h-5 w-5" /></button>
-              </div>
-              <form onSubmit={handleCreate} className="space-y-4">
-                <div>
-                  <label className="text-sm font-medium mb-1 block">Name *</label>
-                  <input required value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                    className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
-                </div>
-                <div>
-                  <label className="text-sm font-medium mb-1 block">Category</label>
-                  <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value as 'earphones' | 'massagers' }))}
-                    className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none">
-                    <option value="earphones">Earphones</option>
-                    <option value="massagers">Massagers</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-sm font-medium mb-1 block">Description</label>
-                  <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} rows={3}
-                    className="w-full px-3 py-2 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 resize-none" />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-sm font-medium mb-1 block">MRP (₹) *</label>
-                    <input type="number" required min={0} value={form.mrp || ''} onChange={e => setForm(f => ({ ...f, mrp: Number(e.target.value) }))}
-                      className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium mb-1 block">Selling Price (₹) *</label>
-                    <input type="number" required min={0} value={form.sellingPrice || ''} onChange={e => setForm(f => ({ ...f, sellingPrice: Number(e.target.value) }))}
-                      className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
-                  </div>
-                </div>
-                {form.mrp > 0 && form.sellingPrice > 0 && (
-                  <p className="text-xs text-success font-medium">
-                    Discount: {Math.round(((form.mrp - form.sellingPrice) / form.mrp) * 100)}% OFF
-                    {form.sellingPrice > form.mrp && <span className="text-destructive ml-2">⚠ Selling price exceeds MRP</span>}
-                  </p>
-                )}
-
-                {/* Image Upload */}
-                <div>
-                  <label className="text-sm font-medium mb-1 block">Product Image *</label>
-                  <div
-                    onDragOver={e => { e.preventDefault(); setDragActive(true); }}
-                    onDragLeave={() => setDragActive(false)}
-                    onDrop={handleFileDrop}
-                    className={`relative border-2 border-dashed rounded-xl p-4 text-center transition-colors cursor-pointer
-                      ${dragActive ? 'border-brand bg-brand/5' : 'border-input hover:border-brand/50'}
-                      ${form.image ? 'pb-2' : 'py-6'}`}
-                    onClick={() => document.getElementById('product-image-input')?.click()}
-                  >
-                    <input id="product-image-input" type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
-                    {uploading ? (
-                      <div className="flex flex-col items-center gap-2 py-2">
-                        <div className="h-8 w-8 border-2 border-brand border-t-transparent rounded-full animate-spin" />
-                        <p className="text-xs text-muted-foreground">Uploading to storage...</p>
+      {/* Table */}
+      <div className="bg-card rounded-xl border border-border shadow-card overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/30">
+              <th className="text-left p-3 font-semibold text-xs text-muted-foreground">PRODUCT</th>
+              <th className="text-left p-3 font-semibold text-xs text-muted-foreground">CATEGORY</th>
+              <th className="text-left p-3 font-semibold text-xs text-muted-foreground">MRP</th>
+              <th className="text-left p-3 font-semibold text-xs text-muted-foreground">SELLING PRICE</th>
+              <th className="text-left p-3 font-semibold text-xs text-muted-foreground">STOCK</th>
+              <th className="text-left p-3 font-semibold text-xs text-muted-foreground">STATUS</th>
+              <th className="text-center p-3 font-semibold text-xs text-muted-foreground">ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map(p => {
+              const stockStatus = getStockStatus(p);
+              return (
+                <tr key={p.id} className={`border-b border-border last:border-0 hover:bg-muted/20 transition-colors ${!p.is_active ? 'opacity-60' : ''}`}>
+                  <td className="p-3">
+                    <div className="flex items-center gap-3">
+                      {p.images?.[0]?.image_url ? (
+                        <img src={p.images[0].image_url} alt="" className="h-9 w-9 rounded-lg object-cover" />
+                      ) : (
+                        <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center text-xs text-muted-foreground">N/A</div>
+                      )}
+                      <div>
+                        <span className="font-medium truncate max-w-[200px] block">{p.name}</span>
+                        {!p.is_active && (
+                          <span className="text-[9px] font-bold text-destructive bg-destructive/10 px-1.5 py-0.5 rounded mt-0.5 inline-block">INACTIVE</span>
+                        )}
                       </div>
-                    ) : form.image ? (
-                      <div className="space-y-2">
-                        <img src={form.image} alt="Preview" className="h-24 w-24 rounded-lg object-cover mx-auto" />
-                        <p className="text-xs text-success font-medium">✓ Image uploaded</p>
-                        <button type="button" onClick={(e) => { e.stopPropagation(); setForm(f => ({ ...f, image: '', images: [] })); }}
-                          className="text-xs text-destructive hover:underline">Remove</button>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col items-center gap-2">
-                        <Upload className="h-8 w-8 text-muted-foreground" />
-                        <p className="text-sm font-medium">Drag & drop image here</p>
-                        <p className="text-xs text-muted-foreground">or click to browse • JPG, PNG up to 5MB</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Specifications */}
-                <div>
-                  <label className="text-sm font-medium mb-1 block">Specifications</label>
-                  <div className="space-y-2">
-                    {Object.entries(form.specs).map(([key, val]) => (
-                      <div key={key} className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2">
-                        <span className="text-xs font-medium flex-1">{key}: {val}</span>
-                        <button type="button" onClick={() => removeSpec(key)} className="text-destructive hover:text-destructive/80">
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                    <div className="flex gap-2">
-                      <input value={specKey} onChange={e => setSpecKey(e.target.value)} placeholder="Key (e.g. Battery)"
-                        className="flex-1 h-9 px-3 rounded-lg border border-input bg-background text-xs focus:border-brand focus:outline-none" />
-                      <input value={specVal} onChange={e => setSpecVal(e.target.value)} placeholder="Value (e.g. 40 hours)"
-                        className="flex-1 h-9 px-3 rounded-lg border border-input bg-background text-xs focus:border-brand focus:outline-none" />
-                      <button type="button" onClick={addSpec}
-                        className="h-9 px-3 rounded-lg bg-muted text-xs font-semibold hover:bg-muted/80 transition-colors">Add</button>
                     </div>
-                  </div>
-                </div>
-
-                <div className="flex gap-3 pt-2">
-                  <button type="button" onClick={() => setShowModal(false)} className="flex-1 h-10 rounded-xl border border-border font-semibold text-sm hover:bg-muted transition-colors">Cancel</button>
-                  <button type="submit" className="flex-1 h-10 rounded-xl bg-brand text-primary-foreground font-semibold text-sm hover:bg-brand-dark transition-colors">Create Product</button>
-                </div>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                  </td>
+                  <td className="p-3 text-muted-foreground capitalize">{p.category || 'Uncategorized'}</td>
+                  <td className="p-3 text-muted-foreground">₹{(p.mrp || 0).toLocaleString()}</td>
+                  <td className="p-3">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold">₹{(p.sellingPrice || 0).toLocaleString()}</span>
+                      {p.discount > 0 && (
+                        <span className="text-[10px] font-bold text-success bg-success/10 px-1.5 py-0.5 rounded">{p.discount}% OFF</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="p-3">
+                    <span className={`text-xs font-bold ${stockStatus.color} ${stockStatus.bg} px-2 py-1 rounded-full`}>
+                      {stockStatus.label}
+                    </span>
+                  </td>
+                  <td className="p-3">
+                    <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${p.is_active ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>
+                      {p.is_active ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td className="p-3 text-center">
+                    <div className="flex items-center justify-center gap-1">
+                      <Link to={`/admin/product/${p.slug}/edit`}
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-brand hover:bg-brand/10 transition-colors">
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </Link>
+                      <button onClick={() => handleToggleActive(p)}
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-brand hover:bg-brand/10 transition-colors"
+                        title={p.is_active ? 'Deactivate' : 'Activate'}>
+                        {p.is_active ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+            {filtered.length === 0 && (
+              <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">No products found</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };

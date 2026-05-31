@@ -5,45 +5,62 @@ class Address extends Model { }
 
 Address.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
     user_id: {
-        type: DataTypes.UUID,
+        type: DataTypes.INTEGER,
         allowNull: false,
         references: {
             model: 'users',
             key: 'id'
         }
     },
-    fullName: {
-        type: DataTypes.STRING,
+    address_type_id: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 1, // Assume 1=billing
+        references: {
+            model: 'address_types',
+            key: 'id'
+        }
+    },
+    name: {
+        type: DataTypes.STRING(100),
         allowNull: false
     },
-    line1: {
-        type: DataTypes.STRING,
+    phone: {
+        type: DataTypes.STRING(20),
         allowNull: false
     },
-    line2: {
-        type: DataTypes.STRING,
+    address_line1: {
+        type: DataTypes.STRING(255),
+        allowNull: false
+    },
+    address_line2: {
+        type: DataTypes.STRING(255),
         allowNull: true
     },
     city: {
-        type: DataTypes.STRING,
+        type: DataTypes.STRING(100),
         allowNull: false
     },
     state: {
-        type: DataTypes.STRING,
+        type: DataTypes.STRING(100),
         allowNull: false
     },
     pincode: {
-        type: DataTypes.STRING,
+        type: DataTypes.STRING(10),
         allowNull: false
     },
-    mobile: {
-        type: DataTypes.STRING,
-        allowNull: false
+    country: {
+        type: DataTypes.STRING(100),
+        defaultValue: 'India'
+    },
+    landmark: {
+        type: DataTypes.STRING(255),
+        allowNull: true
     },
     is_default: {
         type: DataTypes.BOOLEAN,
@@ -54,15 +71,8 @@ Address.init({
     modelName: 'Address',
     tableName: 'addresses',
     timestamps: true,
-    indexes: [
-        {
-            unique: true,
-            fields: ['user_id'],
-            where: {
-                is_default: true
-            }
-        }
-    ]
+    createdAt: 'created_at',
+    updatedAt: 'modified_at'
 });
 
 module.exports = Address;

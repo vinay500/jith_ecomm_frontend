@@ -12,6 +12,8 @@ const { createCategory, createProduct, createOrder } = require('../helpers/seed.
 let customer, order, category, product;
 
 beforeAll(async () => {
+    process.env.RAZORPAY_KEY_SECRET = 'test_secret';
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'test_webhook_secret';
     await sequelize.query('TRUNCATE payments, orders, cart_items, carts, products, categories, users RESTART IDENTITY CASCADE');
     customer = await createUserWithToken('customer');
     category = await createCategory();
@@ -68,20 +70,22 @@ describe('POST /api/v1/payments/verify', () => {
 describe('Payment Idempotency', () => {
     it('does not create a duplicate payment record for the same razorpay_payment_id', async () => {
         const paymentId = 'pay_DUPLICATE_TEST';
-        const orderId = 'rzp_order_TEST123';
+        const newOrder = await createOrder(customer.user.id, product.id, { status: 'processing', payment_method: 'RAZORPAY' });
+        const orderId = `rzp_order_${newOrder.id}`;
 
         try {
             // Create the first payment manually to simulate an already-processed payment
             await Payment.create({
-                order_id: order.id,
+                order_id: newOrder.id,
                 razorpay_order_id: orderId,
                 razorpay_payment_id: paymentId,
                 razorpay_signature: buildValidSignature(orderId, paymentId),
                 amount: 8000,
-                status: 'success'
+                status: 'captured'
             });
         } catch (e) {
             // Fine if it fails — unique constraint is the key protection
+            console.log("Mock Payment Setup Error:", e.name, e.message);
         }
 
         const countBefore = await Payment.count({ where: { razorpay_payment_id: paymentId } });
@@ -89,11 +93,11 @@ describe('Payment Idempotency', () => {
 
         // Try to insert again via model — should fail with unique constraint
         await expect(Payment.create({
-            order_id: order.id,
+            order_id: newOrder.id,
             razorpay_order_id: orderId,
             razorpay_payment_id: paymentId, // duplicate
             amount: 8000,
-            status: 'success'
+            status: 'captured'
         })).rejects.toThrow();
     });
 });
@@ -101,7 +105,7 @@ describe('Payment Idempotency', () => {
 describe('POST /api/v1/payment/webhook', () => {
     it('returns 400 for invalid Razorpay webhook signature header', async () => {
         const res = await request(app)
-            .post('/api/v1/payment/webhook')
+            .post('/api/v1/payments/webhook')
             .set('x-razorpay-signature', 'totally-invalid-sig')
             .send({ event: 'payment.captured', payload: {} });
         expect(res.status).toBe(400);

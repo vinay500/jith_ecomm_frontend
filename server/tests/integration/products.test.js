@@ -137,6 +137,7 @@ describe('Admin-only Product CRUD (Feature 3 + RBAC)', () => {
         const res = await request(app)
             .delete(`/api/v1/products/${prod.id}`)
             .set('Authorization', admin.authHeader);
+        if (res.status !== 200) console.log('Delete Product Error:', res.body);
         expect(res.status).toBe(200);
     });
 });

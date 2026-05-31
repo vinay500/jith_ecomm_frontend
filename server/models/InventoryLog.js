@@ -5,56 +5,53 @@ class InventoryLog extends Model { }
 
 InventoryLog.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
-    product_id: {
-        type: DataTypes.UUID,
+    variant_id: {
+        type: DataTypes.INTEGER,
         allowNull: false,
         references: {
-            model: 'products',
+            model: 'product_variants',
             key: 'id'
         }
     },
-    stock_before: {
-        type: DataTypes.INTEGER,
-        allowNull: false
-    },
-    stock_after: {
-        type: DataTypes.INTEGER,
-        allowNull: false
-    },
-    change_amount: {
+    warehouse_id: {
         type: DataTypes.INTEGER,
         allowNull: false,
-        comment: 'Positive for adding stock, negative for removing'
+        references: {
+            model: 'warehouses',
+            key: 'id'
+        }
     },
-    reason: {
-        type: DataTypes.ENUM('sale', 'restock', 'return', 'adjustment', 'correction'),
+    change_type_id: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        references: {
+            model: 'inventory_change_types',
+            key: 'id'
+        }
+    },
+    quantity_change: {
+        type: DataTypes.INTEGER,
         allowNull: false
-    },
-    reference_id: {
-        type: DataTypes.UUID,
-        allowNull: true,
-        comment: 'Optional ID linking to the Order or Return making the change'
     },
     reference_type: {
-        type: DataTypes.STRING,
-        allowNull: true,
-        comment: 'e.g. Order, Purchase, Return'
+        type: DataTypes.STRING(50),
+        allowNull: true // e.g., 'order'
     },
-    performed_by: {
-        type: DataTypes.UUID,
+    reference_id: {
+        type: DataTypes.INTEGER,
+        allowNull: true // The ID corresponding to the reference_type
+    },
+    order_id: {
+        type: DataTypes.INTEGER,
         allowNull: true,
         references: {
-            model: 'users',
+            model: 'orders',
             key: 'id'
         }
-    },
-    notes: {
-        type: DataTypes.STRING,
-        allowNull: true
     }
 }, {
     sequelize,
@@ -62,10 +59,7 @@ InventoryLog.init({
     tableName: 'inventory_logs',
     timestamps: true,
     createdAt: 'created_at',
-    updatedAt: false,
-    indexes: [
-        { fields: ['product_id', 'created_at'], order: [['created_at', 'DESC']] }
-    ]
+    updatedAt: 'modified_at'
 });
 
 module.exports = InventoryLog;

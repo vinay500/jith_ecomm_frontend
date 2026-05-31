@@ -4,45 +4,34 @@
  */
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const { User } = require('../../models');
+const { User, Role, UserStatus } = require('../../models');
 const { faker } = require('@faker-js/faker');
 
-/**
- * Create a user in the test database with a given role.
- * NOTE: password_hash here is the RAW password string.
- * The User model's beforeSave hook handles bcrypt hashing automatically.
- * @param {'customer'|'admin'|'delivery'} role
- * @param {object} overrides
- */
-const createUser = async (role = 'customer', overrides = {}) => {
+const createUser = async (roleName = 'customer', overrides = {}) => {
+    const role = await Role.findOne({ where: { role_name: roleName } });
+    const status = await UserStatus.findOne({ where: { status_name: 'active' } });
+
     return User.create({
         name: faker.person.fullName(),
         email: faker.internet.email().toLowerCase(),
-        mobile: faker.string.numeric(10),
-        password_hash: 'Test@1234', // beforeSave hook will bcrypt this
-        role,
-        is_active: true,
+        mobile_number: faker.string.numeric(10),
+        role_id: role.id,
+        status_id: status.id,
         ...overrides
     });
 };
 
-/**
- * Generate a valid access token for a user (bypasses full login flow in tests).
- */
-const generateAccessToken = (user) => {
+const generateAccessToken = (user, roleName) => {
     return jwt.sign(
-        { id: user.id, role: user.role, email: user.email },
+        { id: user.id, role: roleName, mobile: user.mobile_number },
         process.env.JWT_EXTRACT_SECRET,
         { expiresIn: '15m' }
     );
 };
 
-/**
- * Create a user and return both the user object and a ready auth header.
- */
-const createUserWithToken = async (role = 'customer', overrides = {}) => {
-    const user = await createUser(role, overrides);
-    const token = generateAccessToken(user);
+const createUserWithToken = async (roleName = 'customer', overrides = {}) => {
+    const user = await createUser(roleName, overrides);
+    const token = generateAccessToken(user, roleName);
     return { user, token, authHeader: `Bearer ${token}` };
 };
 

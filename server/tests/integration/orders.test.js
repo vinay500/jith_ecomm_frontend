@@ -126,7 +126,16 @@ describe('PUT /api/v1/orders/:id/cancel — Atomic Stock Return', () => {
         const checkout = await request(app)
             .post('/api/v1/orders/checkout')
             .set('Authorization', customer.authHeader)
-            .send({ paymentMethod: 'COD', shippingAddress: { fullName: 'J', line1: '123 St', city: 'Mumbai', state: 'MH', pincode: '400001', mobile: '9000000000' } });
+            .send({
+                paymentMethod: 'COD', shippingAddress: {
+                    fullName: 'John Doe',
+                    line1: '123, Main Street',
+                    city: 'Mumbai',
+                    state: 'Maharashtra',
+                    pincode: '400001',
+                    mobile: '9876543210'
+                }
+            });
         expect(checkout.status).toBe(201);
         const orderId = checkout.body.data.order.id;
 

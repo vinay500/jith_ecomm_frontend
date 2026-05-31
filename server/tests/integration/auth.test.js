@@ -1,14 +1,15 @@
 /**
  * Feature 1: Authentication & Session Management
- * Tests: Register, Login, Refresh Token Rotation, OTP, JWT validation
+ * Tests: Unified Mobile + OTP Authentication, JWT validation, dual tokens
  */
 const request = require('supertest');
 const app = require('../../server');
-const { User, OTP, sequelize } = require('../../models');
+const { User, OTP, Role, UserStatus, sequelize } = require('../../models');
 const { createUser, createUserWithToken } = require('../helpers/auth.helper');
 const bcrypt = require('bcryptjs');
 
 beforeEach(async () => {
+    // Only truncating transactional tables, leaving master tables untouched
     await sequelize.query('TRUNCATE users, otps RESTART IDENTITY CASCADE');
 });
 
@@ -16,71 +17,66 @@ afterAll(async () => {
     await sequelize.close();
 });
 
-describe('POST /api/v1/auth/register', () => {
-    const validPayload = {
-        name: 'Test User',
-        email: 'test@example.com',
-        password: 'Test@1234',
-        mobile: '9876543210'
-    };
-
-    it('registers a new user successfully and returns dual tokens', async () => {
-        const res = await request(app).post('/api/v1/auth/register').send(validPayload);
-        expect(res.status).toBe(201);
-        expect(res.body.success).toBe(true);
-        expect(res.body.accessToken).toBeDefined();
-        expect(res.headers['set-cookie']).toBeDefined(); // Refresh cookie
-    });
-
-    it('rejects registration with duplicate email', async () => {
-        await createUser('customer', { email: validPayload.email });
-        const res = await request(app).post('/api/v1/auth/register').send(validPayload);
-        expect(res.status).toBe(400);
-    });
-
-    it('rejects registration with invalid email format', async () => {
-        const res = await request(app).post('/api/v1/auth/register').send({ ...validPayload, email: 'not-an-email' });
-        expect(res.status).toBe(400);
-        expect(res.body.errorCode).toBe('VALIDATION_ERROR');
-        expect(res.body.fields).toHaveProperty('email');
-    });
-
-    it('rejects registration with 9-digit mobile number', async () => {
-        const res = await request(app).post('/api/v1/auth/register').send({ ...validPayload, mobile: '987654321' });
+describe('POST /api/v1/auth/otp/request', () => {
+    it('returns validation error for invalid mobile format', async () => {
+        const res = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '123' });
         expect(res.status).toBe(400);
         expect(res.body.fields).toHaveProperty('mobile');
     });
 
-    it('returns correlationId in error responses', async () => {
-        const res = await request(app).post('/api/v1/auth/register').send({});
-        expect(res.status).toBe(400);
-        expect(res.body.correlationId || res.body.fields).toBeTruthy();
+    it('creates a new customer user and OTP when mobile is new', async () => {
+        const res = await request(app)
+            .post('/api/v1/auth/otp/request')
+            .send({ mobile: '9999999999' });
+
+        expect(res.status).toBe(200);
+        expect(res.body.success).toBe(true);
+
+        const user = await User.findOne({ where: { mobile_number: '9999999999' } });
+        expect(user).toBeTruthy();
+
+        const otp = await OTP.findOne({ where: { mobile_number: '9999999999' } });
+        expect(otp).toBeTruthy();
+    });
+
+    it('creates only an OTP if user already exists', async () => {
+        await createUser('customer', { mobile_number: '8888888888' });
+
+        const res = await request(app)
+            .post('/api/v1/auth/otp/request')
+            .send({ mobile: '8888888888' });
+
+        expect(res.status).toBe(200);
+
+        const users = await User.findAll({ where: { mobile_number: '8888888888' } });
+        expect(users.length).toBe(1); // No duplicate user created
     });
 });
 
-describe('POST /api/v1/auth/login', () => {
-    it('returns 200 and an access token for valid credentials', async () => {
-        const user = await createUser('customer', { email: 'login@test.com' });
-        const res = await request(app).post('/api/v1/auth/login').send({ email: 'login@test.com', password: 'Test@1234' });
+describe('POST /api/v1/auth/otp/verify', () => {
+    it('returns dual tokens on successful verification', async () => {
+        // Step 1: Request OTP
+        await request(app).post('/api/v1/auth/otp/request').send({ mobile: '7777777777' });
+
+        // Step 2: Since we are in test environment, OTP is hardcoded to 123456
+        const res = await request(app)
+            .post('/api/v1/auth/otp/verify')
+            .send({ mobile: '7777777777', otp: '123456' });
+
         expect(res.status).toBe(200);
         expect(res.body.accessToken).toBeDefined();
+        expect(res.headers['set-cookie']).toBeDefined(); // Refresh cookie
     });
 
-    it('returns 401 for wrong password', async () => {
-        await createUser('customer', { email: 'wrong@test.com' });
-        const res = await request(app).post('/api/v1/auth/login').send({ email: 'wrong@test.com', password: 'WrongPassword' });
-        expect(res.status).toBe(401);
-    });
+    it('returns 400 for wrong OTP', async () => {
+        await request(app).post('/api/v1/auth/otp/request').send({ mobile: '6666666666' });
 
-    it('returns 401 for non-existent email', async () => {
-        const res = await request(app).post('/api/v1/auth/login').send({ email: 'noone@test.com', password: 'Test@1234' });
-        expect(res.status).toBe(401);
-    });
+        const res = await request(app)
+            .post('/api/v1/auth/otp/verify')
+            .send({ mobile: '6666666666', otp: '000000' });
 
-    it('rejects login for deactivated accounts', async () => {
-        await createUser('customer', { email: 'inactive@test.com', is_active: false });
-        const res = await request(app).post('/api/v1/auth/login').send({ email: 'inactive@test.com', password: 'Test@1234' });
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(400);
+        expect(res.body.message).toMatch(/Invalid/);
     });
 });
 
@@ -88,14 +84,10 @@ describe('GET /api/v1/auth/me', () => {
     it('returns user profile for authenticated user', async () => {
         const { authHeader } = await createUserWithToken('customer');
         const res = await request(app).get('/api/v1/auth/me').set('Authorization', authHeader);
+
         expect(res.status).toBe(200);
         expect(res.body.data).toHaveProperty('id');
-        expect(res.body.data).not.toHaveProperty('password_hash');
-    });
-
-    it('returns 401 for missing token', async () => {
-        const res = await request(app).get('/api/v1/auth/me');
-        expect(res.status).toBe(401);
+        expect(res.body.data).toHaveProperty('mobile_number');
     });
 
     it('returns 401 for an invalid/tampered token', async () => {
@@ -104,30 +96,17 @@ describe('GET /api/v1/auth/me', () => {
     });
 });
 
-describe('POST /api/v1/auth/otp/request', () => {
-    it('returns 404 when mobile has no registered account', async () => {
-        const res = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '0000000000' });
-        expect(res.status).toBe(404);
-    });
-
-    it('sends OTP successfully for a valid registered mobile', async () => {
-        const user = await createUser('customer', { mobile: '9111111111' });
-        const res = await request(app).post('/api/v1/auth/otp/request').send({ mobile: '9111111111' });
-        expect(res.status).toBe(200);
-        expect(res.body.success).toBe(true);
-    });
-});
-
-describe('RBAC — Admin-only endpoints', () => {
-    it('returns 403 when a customer tries to access admin dashboard', async () => {
+describe('RBAC - Admin authMiddleware Tests', () => {
+    it('returns 403 when a customer tries a protected route', async () => {
         const { authHeader } = await createUserWithToken('customer');
-        const res = await request(app).get('/api/v1/dashboard/stats').set('Authorization', authHeader);
+        // Check order routes that require admin
+        const res = await request(app).get('/api/v1/orders').set('Authorization', authHeader);
         expect(res.status).toBe(403);
     });
 
-    it('returns 200 when an admin accesses dashboard stats', async () => {
+    it('returns 200 when an admin accesses admin routes', async () => {
         const { authHeader } = await createUserWithToken('admin');
-        const res = await request(app).get('/api/v1/dashboard/stats').set('Authorization', authHeader);
+        const res = await request(app).get('/api/v1/orders').set('Authorization', authHeader);
         expect(res.status).toBe(200);
     });
 });

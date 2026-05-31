@@ -29,6 +29,7 @@ describe('POST /api/v1/cart — Add to Cart', () => {
             .post('/api/v1/cart')
             .set('Authorization', customerA.authHeader)
             .send({ product_id: product.id, quantity: 2 });
+        if (res.status !== 200) console.log('Cart Error Response:', res.body);
         expect(res.status).toBe(200);
         expect(res.body.success).toBe(true);
     });

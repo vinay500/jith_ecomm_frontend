@@ -1,7 +1,7 @@
+import { useState, useEffect } from 'react';
 import { FilterState, SortOption } from '@/types/product';
 import { SlidersHorizontal, X } from 'lucide-react';
-import { useState } from 'react';
-import { categories } from '@/mockData/products';
+import api from '../services/api';
 
 interface FilterBarProps {
   filters: FilterState;
@@ -22,6 +22,19 @@ const sortOptions: { value: SortOption; label: string }[] = [
 
 const FilterBar = ({ filters, sort, onFiltersChange, onSortChange, totalResults }: FilterBarProps) => {
   const [showFilters, setShowFilters] = useState(false);
+  const [categories, setCategories] = useState<{ id: string; name: string; icon?: string }[]>([]);
+
+  useEffect(() => {
+    api.get('/categories').then(res => {
+      if (res.data.success) {
+        setCategories(res.data.data.map((c: any) => ({
+          id: c.name?.toLowerCase() || c.id.toString(),
+          name: c.name,
+          icon: c.name?.toLowerCase() === 'earphones' ? '🎧' : c.name?.toLowerCase() === 'massagers' ? '💆' : '📦',
+        })));
+      }
+    }).catch(() => { });
+  }, []);
 
   const toggleCategory = (cat: string) => {
     const next = filters.category.includes(cat)
@@ -85,11 +98,10 @@ const FilterBar = ({ filters, sort, onFiltersChange, onSortChange, totalResults 
                 <button
                   key={c.id}
                   onClick={() => toggleCategory(c.id)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    filters.category.includes(c.id)
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${filters.category.includes(c.id)
                       ? 'bg-brand text-primary-foreground'
                       : 'bg-muted text-muted-foreground hover:bg-brand/10'
-                  }`}
+                    }`}
                 >
                   {c.icon} {c.name}
                 </button>
@@ -121,11 +133,10 @@ const FilterBar = ({ filters, sort, onFiltersChange, onSortChange, totalResults 
                 <button
                   key={r}
                   onClick={() => onFiltersChange({ ...filters, minRating: r })}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    filters.minRating === r
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${filters.minRating === r
                       ? 'bg-brand text-primary-foreground'
                       : 'bg-muted text-muted-foreground hover:bg-brand/10'
-                  }`}
+                    }`}
                 >
                   {r === 0 ? 'All' : `${r}★+`}
                 </button>

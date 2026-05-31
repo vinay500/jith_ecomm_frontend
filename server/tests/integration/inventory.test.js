@@ -33,13 +33,21 @@ describe('PUT /api/v1/purchases/:id/receive', () => {
             .set('Authorization', admin.authHeader)
             .send({
                 supplier_name: 'Test Supplier Ltd',
+                supplier_invoice_number: 'INV-1000',
                 items: [{ product_id: product.id, quantity: 50, unit_cost: 1000 }]
             });
+
+        if (purchaseRes.status !== 201) {
+            console.log('STATUS:', purchaseRes.status);
+            console.log('Purchase Create Error text:', purchaseRes.text);
+            console.log('Purchase Create Error body:', purchaseRes.body);
+        }
         expect(purchaseRes.status).toBe(201);
-        purchaseId = purchaseRes.body.data.id;
+        purchaseId = purchaseRes.body?.data?.id;
     });
 
     it('increments product stock when a purchase is marked as received', async () => {
+
         const stockBefore = (await Product.findByPk(product.id)).stock;
 
         const res = await request(app)
@@ -61,6 +69,7 @@ describe('PUT /api/v1/purchases/:id/receive', () => {
                 reference_type: 'Purchase'
             }
         });
+        console.log('Found log for product:', product.id, log ? log.toJSON() : 'NULL');
         expect(log).not.toBeNull();
         expect(log.stock_before).toBeDefined();
         expect(Number(log.stock_after)).toBe(Number(log.stock_before) + 50);
@@ -86,15 +95,16 @@ describe('PUT /api/v1/purchases/:id/receive', () => {
     });
 });
 
-describe('InventoryLog Immutability (PG Rule)', () => {
-    it('confirms InventoryLog records cannot be deleted (PG DO INSTEAD NOTHING rule)', async () => {
+describe('InventoryLog Immutability (PG Trigger)', () => {
+    it('confirms InventoryLog records cannot be deleted (PG BEFORE DELETE trigger)', async () => {
         const log = await InventoryLog.findOne({ where: { product_id: product.id } });
+        console.log('Found log inside destroy test:', product.id, log ? log.toJSON() : 'NULL');
         expect(log).not.toBeNull();
 
-        // PG rule silently blocks the DELETE (rows affected = 0), no error thrown
-        await log.destroy();
+        // PG trigger blocks the DELETE by raising an exception
+        await expect(log.destroy()).rejects.toThrow('Deletion of immutable audit records is forbidden');
 
-        // The record should still exist because the PG rule blocks the DELETE
+        // The record should still exist
         const stillExists = await InventoryLog.findByPk(log.id);
         expect(stillExists).not.toBeNull();
     });

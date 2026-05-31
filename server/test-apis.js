@@ -1,5 +1,5 @@
 async function runTests() {
-    console.log('Testing APIs on http://localhost:5000/api/v1 ...\n');
+    console.log('Testing APIs on http://localhost:5001/api/v1 ...\n');
     let passed = 0;
     let failed = 0;
 
@@ -26,11 +26,11 @@ async function runTests() {
     };
 
     // 1. Test Products Listing
-    await testEndpoint('Get Products List', 'http://localhost:5000/api/v1/products');
+    await testEndpoint('Get Products List', 'http://localhost:5001/api/v1/products');
 
     // 2. Test OTP Request (User Login Flow Initiation)
     // We send a mock number
-    await testEndpoint('Request OTP', 'http://localhost:5000/api/v1/auth/otp/request', {
+    await testEndpoint('Request OTP', 'http://localhost:5001/api/v1/auth/otp/request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mobile: '9876543210' })

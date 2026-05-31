@@ -19,22 +19,14 @@ const ProductCard = ({ product, index = 0 }: ProductCardProps) => {
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!isAuthenticated) {
-      setPendingProduct(product);
-      setShowLoginModal(true);
-      return;
-    }
+
     if (product.inStock) addToCart(product);
   };
 
   const handleBuyNow = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!isAuthenticated) {
-      setPendingProduct(product);
-      setShowLoginModal(true);
-      return;
-    }
+
     if (product.inStock) {
       addToCart(product);
       navigate('/cart');
@@ -61,7 +53,7 @@ const ProductCard = ({ product, index = 0 }: ProductCardProps) => {
       )}
 
       {/* Image */}
-      <Link to={`/product/${product.id}`} className="block aspect-square overflow-hidden bg-muted/50">
+      <Link to={`/product/${product.slug}`} className="block aspect-square overflow-hidden bg-muted/50">
         <img
           src={product.image}
           alt={product.name}
@@ -75,7 +67,7 @@ const ProductCard = ({ product, index = 0 }: ProductCardProps) => {
 
       {/* Info */}
       <div className="p-4 space-y-2.5">
-        <Link to={`/product/${product.id}`} className="block">
+        <Link to={`/product/${product.slug}`} className="block">
           <h3 className="font-display font-semibold text-sm leading-tight line-clamp-2 group-hover:text-brand transition-colors duration-200">
             {product.name}
           </h3>

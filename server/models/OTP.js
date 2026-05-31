@@ -5,44 +5,65 @@ class OTP extends Model { }
 
 OTP.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
-    hash: {
-        type: DataTypes.STRING,
+    mobile_number: {
+        type: DataTypes.STRING(20),
+        allowNull: false,
+        references: {
+            model: 'users',
+            key: 'mobile_number'
+        }
+    },
+    otp_code: {
+        type: DataTypes.STRING(255), // Bcrypt hashes are 60 characters
         allowNull: false
     },
-    identifier: {
-        type: DataTypes.STRING,
+    purpose_id: {
+        type: DataTypes.INTEGER,
         allowNull: false,
-        comment: 'Email or Mobile number'
+        references: {
+            model: 'otp_purposes',
+            key: 'id'
+        }
     },
-    purpose: {
-        type: DataTypes.STRING,
-        allowNull: false,
-        comment: 'e.g., login, password_reset'
+    attempts: {
+        type: DataTypes.INTEGER,
+        defaultValue: 0
+    },
+    max_attempts: {
+        type: DataTypes.INTEGER,
+        defaultValue: 3
+    },
+    retry_expires_at: {
+        type: DataTypes.DATE,
+        allowNull: true
     },
     expires_at: {
         type: DataTypes.DATE,
         allowNull: false
     },
-    attempt_count: {
-        type: DataTypes.INTEGER,
-        defaultValue: 0
-    },
-    is_used: {
+    verified: {
         type: DataTypes.BOOLEAN,
         defaultValue: false
+    },
+    status: {
+        type: DataTypes.STRING(20),
+        defaultValue: 'pending'
+    },
+    otp_text: {
+        type: DataTypes.STRING(10),
+        allowNull: true
     }
 }, {
     sequelize,
     modelName: 'OTP',
     tableName: 'otps',
     timestamps: true,
-    indexes: [
-        { fields: ['expires_at'] }
-    ]
+    createdAt: 'created_at',
+    updatedAt: 'modified_at'
 });
 
 module.exports = OTP;

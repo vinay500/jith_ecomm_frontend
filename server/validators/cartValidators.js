@@ -1,7 +1,7 @@
 const { z } = require('zod');
 
 const addToCartSchema = z.object({
-    product_id: z.string().uuid('product_id must be a valid UUID'),
+    variant_id: z.number().int().positive('variant_id must be a valid positive integer id'),
     quantity: z.number().int().positive('Quantity must be a positive integer')
 });
 

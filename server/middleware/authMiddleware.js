@@ -1,8 +1,8 @@
 const jwt = require('jsonwebtoken');
 const asyncHandler = require('./asyncHandler');
-const { User } = require('../models');
+const { User, Role, UserStatus } = require('../models');
 const AppError = require('../utils/AppError');
-const logger = require('../utils/logger');
+const logger = require('../utils/logger').createServiceLogger('auth');
 
 // Protect routes - requires a valid 15-min Access Token
 exports.protect = asyncHandler(async (req, res, next) => {
@@ -23,13 +23,15 @@ exports.protect = asyncHandler(async (req, res, next) => {
         // Verify Access Token
         const decoded = jwt.verify(token, process.env.JWT_EXTRACT_SECRET);
 
-        req.user = await User.findByPk(decoded.id);
+        req.user = await User.findByPk(decoded.id, {
+            include: [Role, UserStatus]
+        });
 
         if (!req.user) {
             throw new AppError('The user belonging to this token no longer exists.', 401, 'USER_DELETED');
         }
 
-        if (!req.user.is_active) {
+        if (!req.user.UserStatus || req.user.UserStatus.status_name !== 'active') {
             throw new AppError('Your account has been deactivated.', 403, 'ACCOUNT_DISABLED');
         }
 
@@ -46,9 +48,9 @@ exports.protect = asyncHandler(async (req, res, next) => {
 // Returns 403 Forbidden as per TRD
 exports.authorize = (...roles) => {
     return (req, res, next) => {
-        if (!roles.includes(req.user.role)) {
+        if (!req.user || !req.user.Role || !roles.includes(req.user.Role.role_name)) {
             throw new AppError(
-                `Role (${req.user.role}) is not authorized to access this resource.`,
+                `Role (${req.user?.Role?.role_name || 'unknown'}) is not authorized to access this resource.`,
                 403,
                 'FORBIDDEN'
             );

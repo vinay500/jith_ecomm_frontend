@@ -1,55 +1,69 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useAuth, validateEmail } from '@/context/AuthContext';
+import { useAuth, validatePhone } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
-import { Eye, EyeOff, LogIn, X, UserPlus } from 'lucide-react';
+import { LogIn, X, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const LoginModal = () => {
-  const { login, register, isAuthenticated } = useAuth();
+  const { requestOtp, verifyOtp, isAuthenticated } = useAuth();
   const { showLoginModal, setShowLoginModal, pendingProduct, setPendingProduct, addToCart } = useCart();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [showPw, setShowPw] = useState(false);
+
+  const [step, setStep] = useState<'request' | 'verify'>('request');
+  const [mobile, setMobile] = useState('');
+  const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleClose = () => {
     setShowLoginModal(false);
     setPendingProduct(null);
   };
 
-  const handleLoginSubmit = async (e: React.FormEvent) => {
+  const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
+
+    if (!validatePhone(mobile)) {
+      setError('Enter a valid 10-digit mobile number');
+      return;
+    }
+
     setLoading(true);
-    const ok = await login(email, password);
+    const result = await requestOtp(mobile);
     setLoading(false);
-    if (ok) {
+
+    if (result.success) {
+      if (result.otp) {
+        window.alert(`[SMS Gateway] Your OTP is: ${result.otp}`);
+      }
+      setStep('verify');
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    if (otp.length !== 6) {
+      setError('Enter a valid 6-digit OTP');
+      return;
+    }
+
+    setLoading(true);
+    const success = await verifyOtp(mobile, otp);
+    setLoading(false);
+
+    if (success) {
       if (pendingProduct) {
         addToCart(pendingProduct);
         setPendingProduct(null);
       }
       setShowLoginModal(false);
+      setStep('request'); // reset for next time
     }
   };
 
-  const handleRegisterSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    const ok = await register(name, email, phone, password);
-    setLoading(false);
-    if (ok) {
-      if (pendingProduct) {
-        addToCart(pendingProduct);
-        setPendingProduct(null);
-      }
-      setShowLoginModal(false);
-    }
-  };
-
-  if (!showLoginModal) return null;
+  if (!showLoginModal || isAuthenticated) return null;
 
   return (
     <AnimatePresence>
@@ -70,11 +84,11 @@ const LoginModal = () => {
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-display text-lg font-bold">
-                {mode === 'login' ? 'Sign In to Continue' : 'Create Account'}
+                {step === 'request' ? 'Sign In to Continue' : 'Verify Mobile'}
               </h2>
-              {pendingProduct && (
+              {pendingProduct && step === 'request' && (
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Sign in to add "{pendingProduct.name}" to your cart
+                  Sign in or register to add "{pendingProduct.name}" to your cart
                 </p>
               )}
             </div>
@@ -83,75 +97,61 @@ const LoginModal = () => {
             </button>
           </div>
 
-          {mode === 'login' ? (
-            <form onSubmit={handleLoginSubmit} className="space-y-4">
+          {step === 'request' ? (
+            <form onSubmit={handleRequestOtp} className="space-y-4">
               <div>
-                <label className="text-sm font-medium mb-1 block">Email</label>
-                <input type="email" required value={email} onChange={e => setEmail(e.target.value)}
-                  className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-                  placeholder="you@example.com" />
-              </div>
-              <div>
-                <label className="text-sm font-medium mb-1 block">Password</label>
-                <div className="relative">
-                  <input type={showPw ? 'text' : 'password'} required value={password} onChange={e => setPassword(e.target.value)}
-                    className="w-full h-11 px-4 pr-10 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-                    placeholder="••••••••" />
-                  <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-3 text-muted-foreground">
-                    {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
+                <label className="text-sm font-medium mb-1 block">Mobile Number</label>
+                <div className="flex">
+                  <span className="inline-flex items-center px-3 border border-r-0 border-input rounded-l-lg bg-muted text-muted-foreground text-sm">+91</span>
+                  <input
+                    type="tel"
+                    required
+                    value={mobile}
+                    onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 10); setMobile(v); setError(''); }}
+                    className={`w-full h-11 px-4 rounded-r-lg border bg-background text-sm focus:outline-none focus:ring-2 transition-colors ${error ? 'border-destructive focus:ring-destructive/20' : 'border-input focus:border-brand focus:ring-brand/20'}`}
+                    placeholder="9000000000"
+                  />
                 </div>
+                {error && <p className="text-xs text-destructive mt-1">{error}</p>}
               </div>
+
               <button type="submit" disabled={loading}
                 className="w-full h-11 rounded-xl bg-brand text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-brand-dark transition-colors disabled:opacity-50">
-                <LogIn className="h-4 w-4" /> {loading ? 'Signing in...' : 'Sign In'}
+                {loading ? 'Sending OTP...' : 'Send OTP'} <ArrowRight className="h-4 w-4" />
               </button>
-              <p className="text-sm text-center text-muted-foreground">
-                Don't have an account?{' '}
-                <button type="button" onClick={() => setMode('register')} className="text-brand font-semibold hover:underline">
-                  Register
-                </button>
-              </p>
-              <div className="text-xs text-muted-foreground bg-muted rounded-lg p-2.5 text-center">
-                Demo: user@demo.com / demo123
+
+              <div className="text-xs text-muted-foreground bg-muted rounded-lg p-2.5 text-center mt-3">
+                Demo: Any 10 digit number. OTP is 123456
               </div>
             </form>
           ) : (
-            <form onSubmit={handleRegisterSubmit} className="space-y-3">
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
               <div>
-                <label className="text-sm font-medium mb-1 block">Full Name</label>
-                <input type="text" required value={name} onChange={e => setName(e.target.value)}
-                  className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
+                <label className="text-sm font-medium mb-1 block">One Time Password (OTP)</label>
+                <input
+                  type="text"
+                  required
+                  value={otp}
+                  onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 6); setOtp(v); setError(''); }}
+                  className={`w-full h-11 px-4 text-center tracking-[0.5em] text-lg rounded-lg border bg-background focus:outline-none focus:ring-2 transition-colors ${error ? 'border-destructive focus:ring-destructive/20' : 'border-input focus:border-brand focus:ring-brand/20'}`}
+                  placeholder="------"
+                />
+                {error && <p className="text-xs text-destructive mt-1">{error}</p>}
               </div>
-              <div>
-                <label className="text-sm font-medium mb-1 block">Email</label>
-                <input type="email" required value={email} onChange={e => setEmail(e.target.value)}
-                  className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
-              </div>
-              <div>
-                <label className="text-sm font-medium mb-1 block">Mobile</label>
-                <input type="tel" required value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                  className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-                  placeholder="10-digit number" />
-              </div>
-              <div>
-                <label className="text-sm font-medium mb-1 block">Password</label>
-                <input type="password" required value={password} onChange={e => setPassword(e.target.value)}
-                  className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-                  placeholder="Min 8 chars, 1 number, 1 special" />
-              </div>
+
               <button type="submit" disabled={loading}
                 className="w-full h-11 rounded-xl bg-brand text-primary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-brand-dark transition-colors disabled:opacity-50">
-                <UserPlus className="h-4 w-4" /> {loading ? 'Creating...' : 'Create & Continue'}
+                <LogIn className="h-4 w-4" /> {loading ? 'Verifying...' : 'Verify & Sign In'}
               </button>
-              <p className="text-sm text-center text-muted-foreground">
-                Already have an account?{' '}
-                <button type="button" onClick={() => setMode('login')} className="text-brand font-semibold hover:underline">
-                  Sign In
+
+              <div className="text-center pt-2">
+                <button type="button" onClick={() => setStep('request')} className="text-xs text-muted-foreground hover:text-foreground">
+                  Change Mobile Number
                 </button>
-              </p>
+              </div>
             </form>
           )}
+
         </motion.div>
       </motion.div>
     </AnimatePresence>

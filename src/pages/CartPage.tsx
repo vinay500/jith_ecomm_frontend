@@ -47,20 +47,20 @@ const CartPage = () => {
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Cart items */}
           <div className="lg:col-span-2 space-y-4">
-            {items.map(({ product, quantity }) => (
+            {items.map(({ id, product, variantId, quantity }) => (
               <motion.div
-                key={product.id}
+                key={id}
                 layout
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 className="flex gap-4 p-4 rounded-xl border border-border bg-card shadow-card"
               >
-                <Link to={`/product/${product.id}`} className="shrink-0">
+                <Link to={`/product/${product.slug}`} className="shrink-0">
                   <img src={product.image} alt={product.name} className="h-24 w-24 rounded-lg object-cover" />
                 </Link>
                 <div className="flex-1 min-w-0">
-                  <Link to={`/product/${product.id}`} className="font-display font-semibold text-sm hover:text-brand transition-colors line-clamp-2">
+                  <Link to={`/product/${product.slug}`} className="font-display font-semibold text-sm hover:text-brand transition-colors line-clamp-2">
                     {product.name}
                   </Link>
                   <div className="flex items-baseline gap-2 mt-1">
@@ -75,15 +75,15 @@ const CartPage = () => {
                   )}
                   <div className="flex items-center gap-3 mt-3">
                     <div className="inline-flex items-center border border-border rounded-lg overflow-hidden">
-                      <button onClick={() => updateQuantity(product.id, quantity - 1)} className="h-8 w-8 flex items-center justify-center hover:bg-muted transition-colors">
+                      <button onClick={() => updateQuantity(id, variantId, quantity - 1)} className="h-8 w-8 flex items-center justify-center hover:bg-muted transition-colors">
                         <Minus className="h-3.5 w-3.5" />
                       </button>
                       <span className="h-8 w-10 flex items-center justify-center text-sm font-semibold border-x border-border">{quantity}</span>
-                      <button onClick={() => updateQuantity(product.id, quantity + 1)} className="h-8 w-8 flex items-center justify-center hover:bg-muted transition-colors">
+                      <button onClick={() => updateQuantity(id, variantId, quantity + 1)} className="h-8 w-8 flex items-center justify-center hover:bg-muted transition-colors">
                         <Plus className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    <button onClick={() => removeFromCart(product.id)} className="text-destructive hover:text-destructive/80 transition-colors">
+                    <button onClick={() => removeFromCart(id)} className="text-destructive hover:text-destructive/80 transition-colors">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>

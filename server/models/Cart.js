@@ -5,18 +5,21 @@ class Cart extends Model { }
 
 Cart.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
     user_id: {
-        type: DataTypes.UUID,
-        allowNull: false,
-        unique: true,
+        type: DataTypes.INTEGER,
+        allowNull: true, // Nullable for guests
         references: {
             model: 'users',
             key: 'id'
         }
+    },
+    session_id: {
+        type: DataTypes.STRING(255),
+        allowNull: true // For guest carts
     }
 }, {
     sequelize,
@@ -24,7 +27,10 @@ Cart.init({
     tableName: 'carts',
     timestamps: true,
     createdAt: 'created_at',
-    updatedAt: 'updated_at'
+    updatedAt: 'modified_at',
+    indexes: [
+        { unique: true, fields: ['user_id', 'session_id'] } // Prevent duplicates
+    ]
 });
 
 module.exports = Cart;

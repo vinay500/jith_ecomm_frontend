@@ -5,31 +5,25 @@ class Category extends Model { }
 
 Category.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
     name: {
-        type: DataTypes.STRING,
-        allowNull: false,
-        unique: true
+        type: DataTypes.STRING(100),
+        allowNull: false
     },
     slug: {
-        type: DataTypes.STRING,
-        allowNull: false,
-        unique: true
+        type: DataTypes.STRING(100),
+        allowNull: false
     },
-    description: {
-        type: DataTypes.TEXT,
-        allowNull: true
-    },
-    image_url: {
-        type: DataTypes.STRING,
-        allowNull: true
-    },
-    s3_key: {
-        type: DataTypes.STRING,
-        allowNull: true
+    parent_id: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        references: {
+            model: 'categories',
+            key: 'id'
+        }
     }
 }, {
     sequelize,
@@ -37,7 +31,10 @@ Category.init({
     tableName: 'categories',
     timestamps: true,
     createdAt: 'created_at',
-    updatedAt: 'updated_at'
+    updatedAt: 'modified_at',
+    indexes: [
+        { unique: true, fields: ['name', 'parent_id'] }
+    ]
 });
 
 module.exports = Category;

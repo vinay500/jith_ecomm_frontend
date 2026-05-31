@@ -1,57 +1,35 @@
 const { Model, DataTypes } = require('sequelize');
-const bcrypt = require('bcryptjs');
 const { sequelize } = require('../config/db');
 
-class User extends Model {
-    async matchPassword(enteredPassword) {
-        return await bcrypt.compare(enteredPassword, this.password_hash);
-    }
-}
+class User extends Model { }
 
 User.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
-    name: {
-        type: DataTypes.STRING,
+    mobile_number: {
+        type: DataTypes.STRING(20),
         allowNull: false,
-        validate: {
-            notEmpty: true
-        }
+        unique: true
     },
-    email: {
-        type: DataTypes.STRING,
+    role_id: {
+        type: DataTypes.INTEGER,
         allowNull: false,
-        unique: true,
-        validate: {
-            isEmail: true
+        references: {
+            model: 'roles',
+            key: 'id'
         }
     },
-    mobile: {
-        type: DataTypes.STRING,
-        unique: true,
-        validate: {
-            is: /^[0-9]{10}$/
+    status_id: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 1, // Assume 1=active
+        references: {
+            model: 'user_status',
+            key: 'id'
         }
-    },
-    password_hash: {
-        type: DataTypes.STRING,
-        allowNull: false
-    },
-    role: {
-        type: DataTypes.ENUM('customer', 'admin', 'delivery'),
-        defaultValue: 'customer',
-        allowNull: false
-    },
-    is_active: {
-        type: DataTypes.BOOLEAN,
-        defaultValue: true
-    },
-    refresh_token_hash: {
-        type: DataTypes.STRING,
-        allowNull: true
     },
     last_login_at: {
         type: DataTypes.DATE,
@@ -63,19 +41,7 @@ User.init({
     tableName: 'users',
     timestamps: true,
     createdAt: 'created_at',
-    updatedAt: 'updated_at',
-    indexes: [
-        { unique: true, fields: ['email'] },
-        { unique: true, fields: ['mobile'] }
-    ],
-    hooks: {
-        beforeSave: async (user) => {
-            if (user.changed('password_hash')) {
-                const salt = await bcrypt.genSalt(12);
-                user.password_hash = await bcrypt.hash(user.password_hash, salt);
-            }
-        }
-    }
+    updatedAt: 'modified_at'
 });
 
 module.exports = User;

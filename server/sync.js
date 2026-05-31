@@ -10,29 +10,25 @@ async function syncDB() {
         // Add DB-level constraints and generated columns as per TRD
         await sequelize.query(`
             -- Price constraint
-            ALTER TABLE products DROP CONSTRAINT IF EXISTS price_check;
-            ALTER TABLE products ADD CONSTRAINT price_check CHECK (selling_price <= mrp);
+            ALTER TABLE product_variants DROP CONSTRAINT IF EXISTS price_check;
+            ALTER TABLE product_variants ADD CONSTRAINT price_check CHECK (price <= compare_at_price);
 
             -- Native Generated Discount Column
-            ALTER TABLE products DROP COLUMN IF EXISTS discount_percent;
-            ALTER TABLE products ADD COLUMN discount_percent DECIMAL(5, 2) 
-            GENERATED ALWAYS AS (ROUND(((mrp - selling_price) / NULLIF(mrp, 0) * 100), 2)) STORED;
+            ALTER TABLE product_variants DROP COLUMN IF EXISTS discount_percent;
+            ALTER TABLE product_variants ADD COLUMN discount_percent DECIMAL(5, 2) 
+            GENERATED ALWAYS AS (ROUND(((compare_at_price - price) / NULLIF(compare_at_price, 0) * 100), 2)) STORED;
 
             -- Search Vector Logic
             ALTER TABLE products DROP COLUMN IF EXISTS search_vector;
             ALTER TABLE products ADD COLUMN search_vector tsvector 
             GENERATED ALWAYS AS (
                 setweight(to_tsvector('english', COALESCE(name, '')), 'A') ||
-                setweight(to_tsvector('english', COALESCE(brand, '')), 'B') ||
-                setweight(to_tsvector('english', COALESCE(description, '')), 'C')
+                setweight(to_tsvector('english', COALESCE(description, '')), 'B')
             ) STORED;
 
             -- GIN Indexes for performance
             DROP INDEX IF EXISTS products_search_idx;
             CREATE INDEX products_search_idx ON products USING GIN (search_vector);
-
-            DROP INDEX IF EXISTS products_tags_idx;
-            CREATE INDEX products_tags_idx ON products USING GIN (tags);
         `);
 
         // Let's create a raw PostgreSQL trigger for the review recalculation as defined in TRD

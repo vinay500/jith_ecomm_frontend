@@ -15,7 +15,7 @@ const collection = {
                     request: {
                         method: "POST",
                         header: [{ key: "Content-Type", value: "application/json" }],
-                        url: "http://localhost:5000/api/v1/auth/otp/request",
+                        url: "http://localhost:5001/api/v1/auth/otp/request",
                         body: { mode: "raw", raw: JSON.stringify({ mobile: "1234567890" }) }
                     }
                 },
@@ -24,7 +24,7 @@ const collection = {
                     request: {
                         method: "POST",
                         header: [{ key: "Content-Type", value: "application/json" }],
-                        url: "http://localhost:5000/api/v1/auth/otp/verify",
+                        url: "http://localhost:5001/api/v1/auth/otp/verify",
                         body: { mode: "raw", raw: JSON.stringify({ mobile: "1234567890", otp: "123456" }) }
                     }
                 }
@@ -35,11 +35,11 @@ const collection = {
             item: [
                 {
                     name: "List Products (Keyset)",
-                    request: { method: "GET", url: "http://localhost:5000/api/v1/products?limit=10" }
+                    request: { method: "GET", url: "http://localhost:5001/api/v1/products?limit=10" }
                 },
                 {
                     name: "Autocomplete Search",
-                    request: { method: "GET", url: "http://localhost:5000/api/v1/products/search?q=shirt" }
+                    request: { method: "GET", url: "http://localhost:5001/api/v1/products/search?q=shirt" }
                 }
             ]
         },
@@ -48,7 +48,7 @@ const collection = {
             item: [
                 {
                     name: "Download CSV Order Report",
-                    request: { method: "GET", url: "http://localhost:5000/api/v1/dashboard/reports/orders" }
+                    request: { method: "GET", url: "http://localhost:5001/api/v1/dashboard/reports/orders" }
                 }
             ]
         }

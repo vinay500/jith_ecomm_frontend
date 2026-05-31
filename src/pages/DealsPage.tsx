@@ -1,21 +1,71 @@
-import { useMemo } from 'react';
-import { mockProducts } from '@/mockData/products';
+import { useState, useEffect, useMemo } from 'react';
+import api from '../services/api';
+import { Product } from '@/types/product';
 import PageWrapper from '@/components/PageWrapper';
 import BackButton from '@/components/BackButton';
 import ProductCard from '@/components/ProductCard';
 import { motion } from 'framer-motion';
-import { Flame, Sparkles } from 'lucide-react';
+import { Flame, Sparkles, Loader2 } from 'lucide-react';
 
 const DealsPage = ({ type }: { type: 'deals' | 'new-arrivals' }) => {
-  const products = useMemo(() => {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      setLoading(true);
+      try {
+        const res = await api.get('/products');
+        if (res.data.success) {
+          const apiProducts = res.data.data.map((p: any) => {
+            const variantPrice = p.variants?.[0]?.price ? parseFloat(p.variants[0].price) : 0;
+            const variantCompare = p.variants?.[0]?.compare_at_price ? parseFloat(p.variants[0].compare_at_price) : variantPrice;
+            return {
+              id: p.id,
+              name: p.name,
+              slug: p.slug,
+              category: p.category?.name || 'Uncategorized',
+              description: p.description || '',
+              // Important: Keep track of original creation date for the New sorting
+              createdAt: p.created_at || new Date().toISOString(),
+              mrp: variantCompare > variantPrice ? variantCompare : variantPrice,
+              sellingPrice: variantPrice,
+              rating: 4.5,
+              reviewCount: Math.floor(Math.random() * 500) + 10,
+              image: p.images?.[0]?.image_url || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80',
+              images: p.images?.map((i: any) => i.image_url) || [],
+              inStock: true,
+              stock: 100,
+              active: true,
+              specs: {},
+              tags: [],
+              variants: p.variants?.map((v: any) => ({
+                id: v.id, sku: v.sku, price: parseFloat(v.price), compareAtPrice: parseFloat(v.compare_at_price), stock: 100
+              })) || []
+            } as Product & { createdAt: string };
+          });
+          setProducts(apiProducts);
+        }
+      } catch (err) {
+        console.error('Failed to fetch products', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProducts();
+  }, []);
+
+  const displayProducts = useMemo(() => {
     if (type === 'deals') {
-      return [...mockProducts]
-        .map(p => ({ ...p, discount: Math.round(((p.mrp - p.sellingPrice) / p.mrp) * 100) }))
+      // Logic for Deals: Only items with a discount, sorted by highest discount
+      return [...products]
+        .map(p => ({ ...p, discount: Math.round(((p.mrp - p.sellingPrice) / p.mrp) * 100) || 0 }))
+        .filter(p => p.discount > 0)
         .sort((a, b) => b.discount - a.discount);
     }
-    // New arrivals - simulate newest products
-    return [...mockProducts].reverse();
-  }, [type]);
+    // Logic for New: Sort by creation date descending
+    return [...products].sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [products, type]);
 
   return (
     <PageWrapper>
@@ -42,11 +92,22 @@ const DealsPage = ({ type }: { type: 'deals' | 'new-arrivals' }) => {
             )}
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4">
-            {products.map((p, i) => (
-              <ProductCard key={p.id} product={p} index={i} />
-            ))}
-          </div>
+          {loading ? (
+            <div className="flex flex-col items-center justify-center py-20">
+              <Loader2 className="h-8 w-8 text-brand animate-spin mb-4" />
+              <p className="text-muted-foreground">Loading products...</p>
+            </div>
+          ) : displayProducts.length > 0 ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4">
+              {displayProducts.map((p, i) => (
+                <ProductCard key={p.id} product={p} index={i} />
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-20 border-2 border-dashed border-border rounded-xl mt-6">
+              <p className="text-lg font-display font-medium text-muted-foreground">No matches found here at the moment.</p>
+            </div>
+          )}
         </motion.div>
       </div>
     </PageWrapper>

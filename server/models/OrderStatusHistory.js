@@ -5,30 +5,41 @@ class OrderStatusHistory extends Model { }
 
 OrderStatusHistory.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
     order_id: {
-        type: DataTypes.UUID,
+        type: DataTypes.INTEGER,
         allowNull: false,
         references: {
             model: 'orders',
             key: 'id'
         }
     },
-    status: {
-        type: DataTypes.STRING,
-        allowNull: false
+    status_id: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        references: {
+            model: 'order_status',
+            key: 'id'
+        }
     },
     changed_by: {
-        type: DataTypes.UUID,
-        allowNull: false,
-        comment: 'User ID of whoever triggered the change (admin, system, customer)'
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        references: {
+            model: 'users',
+            key: 'id'
+        }
     },
-    note: {
-        type: DataTypes.STRING,
+    notes: {
+        type: DataTypes.TEXT,
         allowNull: true
+    },
+    status_changed_at: {
+        type: DataTypes.DATE,
+        defaultValue: DataTypes.NOW
     }
 }, {
     sequelize,
@@ -36,10 +47,7 @@ OrderStatusHistory.init({
     tableName: 'order_status_history',
     timestamps: true,
     createdAt: 'created_at',
-    updatedAt: false, // Append only, no updates
-    indexes: [
-        { fields: ['order_id'], order: [['created_at', 'ASC']] }
-    ]
+    updatedAt: 'modified_at'
 });
 
 module.exports = OrderStatusHistory;

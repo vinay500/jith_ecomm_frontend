@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, Clock, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { mockProducts } from '@/mockData/products';
 import { motion, AnimatePresence } from 'framer-motion';
+import api from '../services/api';
 
 const RECENT_SEARCHES_KEY = 'nct_recent_searches';
 const MAX_RECENT = 5;
@@ -30,12 +30,22 @@ interface Props {
   onClose?: () => void;
 }
 
+interface SuggestionProduct {
+  id: number;
+  name: string;
+  slug: string;
+  category?: string;
+  image?: string;
+  sellingPrice: number;
+}
+
 const SearchAutocomplete = ({ className = '', onClose }: Props) => {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [suggestions, setSuggestions] = useState<SuggestionProduct[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -44,6 +54,34 @@ const SearchAutocomplete = ({ className = '', onClose }: Props) => {
     const timer = setTimeout(() => setDebouncedQuery(query), DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [query]);
+
+  // Fetch suggestions from API
+  useEffect(() => {
+    if (debouncedQuery.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    const fetchSuggestions = async () => {
+      try {
+        const res = await api.get(`/products/search?q=${encodeURIComponent(debouncedQuery)}`);
+        if (res.data.success) {
+          setSuggestions(
+            res.data.data.slice(0, MAX_SUGGESTIONS).map((p: any) => ({
+              id: p.id,
+              name: p.name,
+              slug: p.slug,
+              category: p.category?.name || '',
+              image: p.images?.[0]?.image_url || '',
+              sellingPrice: p.variants?.[0]?.price ? parseFloat(p.variants[0].price) : 0,
+            }))
+          );
+        }
+      } catch {
+        setSuggestions([]);
+      }
+    };
+    fetchSuggestions();
+  }, [debouncedQuery]);
 
   // Load recent on focus
   useEffect(() => {
@@ -60,27 +98,6 @@ const SearchAutocomplete = ({ className = '', onClose }: Props) => {
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
-
-  // Relevance-ranked suggestions
-  const suggestions = debouncedQuery.length >= 2
-    ? mockProducts
-        .filter(p => p.active !== false)
-        .map(p => {
-          const q = debouncedQuery.toLowerCase();
-          let score = 0;
-          if (p.name.toLowerCase().includes(q)) score += 10;
-          if (p.category.toLowerCase().includes(q)) score += 5;
-          if (p.description.toLowerCase().includes(q)) score += 2;
-          if (p.tags?.some(t => t.toLowerCase().includes(q))) score += 3;
-          // Exact name start gets highest priority
-          if (p.name.toLowerCase().startsWith(q)) score += 20;
-          return { product: p, score };
-        })
-        .filter(r => r.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, MAX_SUGGESTIONS)
-        .map(r => r.product)
-    : [];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,18 +180,24 @@ const SearchAutocomplete = ({ className = '', onClose }: Props) => {
               suggestions.map(p => (
                 <Link
                   key={p.id}
-                  to={`/product/${p.id}`}
+                  to={`/product/${p.slug}`}
                   className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted transition-colors"
                   onClick={() => { setQuery(''); setFocused(false); onClose?.(); }}
                 >
-                  <img src={p.image} alt={p.name} className="h-9 w-9 rounded-lg object-cover bg-muted shrink-0" loading="lazy" />
+                  {p.image ? (
+                    <img src={p.image} alt={p.name} className="h-9 w-9 rounded-lg object-cover bg-muted shrink-0" loading="lazy" />
+                  ) : (
+                    <div className="h-9 w-9 rounded-lg bg-muted shrink-0" />
+                  )}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">{p.name}</p>
                     <p className="text-xs text-muted-foreground">₹{p.sellingPrice.toLocaleString()}</p>
                   </div>
-                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-brand/10 text-brand capitalize shrink-0">
-                    {p.category}
-                  </span>
+                  {p.category && (
+                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-brand/10 text-brand capitalize shrink-0">
+                      {p.category}
+                    </span>
+                  )}
                 </Link>
               ))
             )}

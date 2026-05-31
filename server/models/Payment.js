@@ -5,43 +5,51 @@ class Payment extends Model { }
 
 Payment.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
     order_id: {
-        type: DataTypes.UUID,
+        type: DataTypes.INTEGER,
         allowNull: false,
-        unique: true, // One successful payment per order
+        unique: true,
         references: {
             model: 'orders',
             key: 'id'
         }
     },
-    razorpay_order_id: {
-        type: DataTypes.STRING,
+    payment_method_id: {
+        type: DataTypes.INTEGER,
         allowNull: false,
-        unique: true
+        references: {
+            model: 'payment_methods',
+            key: 'id'
+        }
     },
-    razorpay_payment_id: {
-        type: DataTypes.STRING,
-        allowNull: true // Populated after actual payment
-    },
-    razorpay_signature: {
-        type: DataTypes.STRING,
+    transaction_id: {
+        type: DataTypes.STRING(255),
         allowNull: true
     },
     amount: {
         type: DataTypes.DECIMAL(10, 2),
-        allowNull: false
+        allowNull: false,
+        validate: { min: 0 }
     },
-    currency: {
-        type: DataTypes.STRING,
-        defaultValue: 'INR'
+    payment_status_id: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        references: {
+            model: 'payment_status',
+            key: 'id'
+        }
     },
-    status: {
-        type: DataTypes.ENUM('created', 'authorized', 'captured', 'refunded', 'failed'),
-        defaultValue: 'created'
+    paid_at: {
+        type: DataTypes.DATE,
+        allowNull: true
+    },
+    gateway_response: {
+        type: DataTypes.JSONB,
+        allowNull: true
     }
 }, {
     sequelize,
@@ -49,11 +57,7 @@ Payment.init({
     tableName: 'payments',
     timestamps: true,
     createdAt: 'created_at',
-    updatedAt: 'updated_at',
-    indexes: [
-        { unique: true, fields: ['razorpay_order_id'] },
-        { fields: ['order_id', 'status'] }
-    ]
+    updatedAt: 'modified_at'
 });
 
 module.exports = Payment;

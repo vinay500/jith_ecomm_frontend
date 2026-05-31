@@ -1,134 +1,155 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useAdmin } from '@/context/AdminContext';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Truck, Search, Filter } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { ShoppingCart, Loader2, Truck } from 'lucide-react';
+import { toast } from 'sonner';
+import api from '../../services/api';
 
-const statusOptions: Array<{ value: string; label: string; color: string }> = [
-  { value: 'confirmed', label: 'Confirmed', color: 'bg-info/10 text-info' },
-  { value: 'processing', label: 'Processing', color: 'bg-warning/10 text-warning' },
-  { value: 'shipped', label: 'Shipped', color: 'bg-info/10 text-info' },
-  { value: 'out_for_delivery', label: 'Out for Delivery', color: 'bg-brand/10 text-brand' },
-  { value: 'delivered', label: 'Delivered', color: 'bg-success/10 text-success' },
-  { value: 'cancelled', label: 'Cancelled', color: 'bg-destructive/10 text-destructive' },
-];
+interface OrderItem {
+  id: number;
+  order_number: string;
+  total_amount: string;
+  status: string;
+  created_at: string;
+  User?: { mobile_number: string };
+  OrderStatus?: { status_name: string };
+  PaymentStatus?: { status_name: string };
+  Shipment?: { tracking_number: string; courier_partner: string };
+}
+
+const STATUS_OPTIONS = ['placed', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'cancelled'];
 
 const OrderList = () => {
-  const { orders, updateOrderStatus, assignDeliveryBoy, users } = useAdmin();
-  const [assignModal, setAssignModal] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const deliveryPersonnel = users.filter(u => u.role === 'delivery');
+  const [orders, setOrders] = useState<OrderItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = orders.filter(o => {
-    if (statusFilter !== 'all' && o.status !== statusFilter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      return o.id.toLowerCase().includes(q) || o.shippingAddress.fullName.toLowerCase().includes(q);
+  const fetchOrders = async () => {
+    try {
+      const res = await api.get('/orders');
+      if (res.data.success) setOrders(res.data.data);
+    } catch (err) {
+      console.error('Failed to load orders', err);
+    } finally {
+      setLoading(false);
     }
-    return true;
-  });
+  };
+
+  useEffect(() => { fetchOrders(); }, []);
+
+  const updateStatus = async (orderId: number, statusName: string) => {
+    try {
+      await api.put(`/orders/${orderId}/status`, { status_name: statusName });
+      toast.success(`Order status updated to ${statusName}`);
+      fetchOrders();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || 'Failed to update status');
+    }
+  };
+
+  const shipOrder = async (orderId: number) => {
+    if (!window.confirm('Create Delhivery shipment for this order?')) return;
+    try {
+      const res = await api.post(`/shipments/${orderId}/ship`, { weight: 500 });
+      if (res.data.success) {
+        toast.success(`Shipment created! AWB: ${res.data.data.waybill}`);
+        fetchOrders();
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to create shipment');
+    }
+  };
+
+  const getLabelUrl = (awb: string) => {
+    const baseUrl = 'https://staging-express.delhivery.com'; // In production this would be track.delhivery.com
+    return `${baseUrl}/api/p/packing_slip?wbns=${awb}&pdf=true`;
+  };
+
+  if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-brand" /></div>;
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-6 max-w-[1200px]">
-      <div>
-        <h1 className="font-display text-xl md:text-2xl font-bold">Order Management</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">Track, update, and assign delivery for all orders</p>
-      </div>
-
-      {/* Filters */}
-      <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by order ID or customer..."
-            className="w-full h-10 pl-10 pr-4 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
+    <div className="p-4 md:p-6 lg:p-8 max-w-[1400px]">
+      <div className="flex items-center gap-3 mb-6">
+        <div className="h-10 w-10 rounded-xl bg-brand/10 flex items-center justify-center">
+          <ShoppingCart className="h-5 w-5 text-brand" />
         </div>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-          className="h-10 px-3 rounded-lg border border-input bg-background text-sm focus:border-brand focus:outline-none capitalize">
-          <option value="all">All Statuses</option>
-          {statusOptions.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-        </select>
+        <div>
+          <h1 className="font-display text-xl md:text-2xl font-bold">Orders</h1>
+          <p className="text-xs text-muted-foreground">{orders.length} total orders from database</p>
+        </div>
       </div>
 
       <div className="bg-card rounded-xl border border-border shadow-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr className="border-b border-border bg-muted/50 text-left text-muted-foreground">
-              <th className="p-4 font-medium">Order ID</th><th className="p-4 font-medium">Customer</th><th className="p-4 font-medium">Total</th><th className="p-4 font-medium">Payment</th><th className="p-4 font-medium">Status</th><th className="p-4 font-medium">Delivery</th>
-            </tr></thead>
-            <tbody>
-              {filtered.map((o, i) => {
-                const assignedPerson = deliveryPersonnel.find(d => d.id === o.deliveryBoyId);
-                return (
-                  <motion.tr key={o.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.02 }}
-                    className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
-                    <td className="p-4"><Link to={`/order/${o.id}`} className="font-mono text-xs text-brand hover:underline font-bold">{o.id}</Link></td>
-                    <td className="p-4">
-                      <p className="font-medium text-sm">{o.shippingAddress.fullName}</p>
-                      <p className="text-xs text-muted-foreground">{o.shippingAddress.city}</p>
-                    </td>
-                    <td className="p-4 font-bold">₹{o.totalPrice.toLocaleString()}</td>
-                    <td className="p-4">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${o.isPaid ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>
-                        {o.isPaid ? 'Paid' : o.paymentMethod === 'cod' ? 'COD' : 'Pending'}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <select value={o.status} onChange={e => updateOrderStatus(o.id, e.target.value as any)}
-                        className="text-xs font-bold px-2 py-1 rounded-lg border border-input bg-background focus:border-brand focus:outline-none capitalize">
-                        {statusOptions.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-                      </select>
-                    </td>
-                    <td className="p-4">
-                      <button onClick={() => setAssignModal(o.id)}
-                        className="flex items-center gap-1 text-xs font-semibold text-brand hover:underline">
-                        <Truck className="h-3 w-3" />
-                        {assignedPerson ? assignedPerson.name : 'Assign'}
-                      </button>
-                    </td>
-                  </motion.tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {filtered.length === 0 && (
-            <div className="text-center py-12 text-muted-foreground">
-              <p className="text-sm font-medium">No orders found</p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Assign Delivery Modal */}
-      <AnimatePresence>
-        {assignModal && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setAssignModal(null)}>
-            <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }} onClick={e => e.stopPropagation()}
-              className="bg-card rounded-2xl border border-border shadow-2xl p-6 w-full max-w-sm">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-display font-bold">Assign Delivery</h2>
-                <button onClick={() => setAssignModal(null)} className="p-1 rounded-lg hover:bg-muted"><X className="h-5 w-5" /></button>
-              </div>
-              {deliveryPersonnel.length === 0 ? (
-                <div className="text-center py-6">
-                  <p className="text-sm text-muted-foreground mb-3">No delivery personnel found</p>
-                  <Link to="/admin/userlist" className="text-sm text-brand font-semibold hover:underline">+ Create Delivery Person</Link>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {deliveryPersonnel.map(d => (
-                    <button key={d.id} onClick={() => { assignDeliveryBoy(assignModal, d.id); setAssignModal(null); }}
-                      className="w-full text-left p-3 rounded-lg border border-border hover:border-brand hover:bg-brand/5 transition-all">
-                      <p className="font-medium text-sm">{d.name}</p>
-                      <p className="text-xs text-muted-foreground">{d.email} • {d.phone || 'No phone'}</p>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/30">
+              <th className="text-left p-3 font-semibold text-xs text-muted-foreground">ORDER #</th>
+              <th className="text-left p-3 font-semibold text-xs text-muted-foreground">CUSTOMER</th>
+              <th className="text-left p-3 font-semibold text-xs text-muted-foreground">TOTAL</th>
+              <th className="text-left p-3 font-semibold text-xs text-muted-foreground">STATUS</th>
+              <th className="text-left p-3 font-semibold text-xs text-muted-foreground">PAYMENT</th>
+              <th className="text-left p-3 font-semibold text-xs text-muted-foreground">DATE</th>
+              <th className="text-center p-3 font-semibold text-xs text-muted-foreground">UPDATE</th>
+              <th className="text-center p-3 font-semibold text-xs text-muted-foreground">SHIP</th>
+            </tr>
+          </thead>
+          <tbody>
+            {orders.map(o => (
+              <tr key={o.id} className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors">
+                <td className="p-3 font-mono text-xs text-brand font-semibold">{o.order_number || `#${o.id}`}</td>
+                <td className="p-3 text-muted-foreground">{o.User?.mobile_number || 'N/A'}</td>
+                <td className="p-3 font-bold">₹{parseFloat(o.total_amount || '0').toLocaleString()}</td>
+                <td className="p-3">
+                  <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-brand/10 text-brand capitalize">
+                    {(o.OrderStatus?.status_name || o.status || 'unknown').replace(/_/g, ' ')}
+                  </span>
+                </td>
+                <td className="p-3">
+                  <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground capitalize">
+                    {o.PaymentStatus?.status_name || 'pending'}
+                  </span>
+                </td>
+                <td className="p-3 text-xs text-muted-foreground">
+                  {new Date(o.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                </td>
+                <td className="p-3 text-center">
+                  <select
+                    value={o.OrderStatus?.status_name || ''}
+                    onChange={e => updateStatus(o.id, e.target.value)}
+                    className="px-2 py-1 rounded-lg border border-input bg-background text-xs focus:border-brand focus:outline-none"
+                  >
+                    {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+                  </select>
+                </td>
+                <td className="p-3 text-center">
+                  {o.Shipment?.tracking_number ? (
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-[10px] font-mono font-bold text-brand">{o.Shipment.tracking_number}</span>
+                      <a
+                        href={getLabelUrl(o.Shipment.tracking_number)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[9px] text-muted-foreground hover:text-brand underline"
+                      >
+                        Print Label
+                      </a>
+                    </div>
+                  ) : ['processing', 'placed'].includes(o.OrderStatus?.status_name || '') ? (
+                    <button
+                      onClick={() => shipOrder(o.id)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-brand text-primary-foreground text-[10px] font-bold hover:bg-brand-dark transition-colors"
+                    >
+                      <Truck className="h-3 w-3" /> Ship
                     </button>
-                  ))}
-                </div>
-              )}
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                  ) : (
+                    <span className="text-[10px] text-muted-foreground">—</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {orders.length === 0 && (
+              <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">No orders found</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };

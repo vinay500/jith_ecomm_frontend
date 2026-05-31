@@ -1,6 +1,6 @@
 const Razorpay = require('razorpay');
 const crypto = require('crypto');
-const logger = require('../utils/logger');
+const logger = require('../utils/logger').createServiceLogger('razorpay');
 
 let instance;
 
@@ -44,6 +44,11 @@ exports.verifyPayment = (razorpayOrderId, razorpayPaymentId, signature) => {
         .update(body.toString())
         .digest("hex");
 
-    // Use constant-time comparison to prevent timing attacks
-    return crypto.timingSafeEqual(Buffer.from(expectedSignature), Buffer.from(signature));
+    // Use constant-time comparison to prevent timing attacks, but check length first
+    const expectedBuffer = Buffer.from(expectedSignature);
+    const signatureBuffer = Buffer.from(signature);
+    if (expectedBuffer.length !== signatureBuffer.length) {
+        return false;
+    }
+    return crypto.timingSafeEqual(expectedBuffer, signatureBuffer);
 };

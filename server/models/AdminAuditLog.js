@@ -5,12 +5,12 @@ class AdminAuditLog extends Model { }
 
 AdminAuditLog.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
-    admin_user_id: {
-        type: DataTypes.UUID,
+    admin_id: {
+        type: DataTypes.INTEGER,
         allowNull: false,
         references: {
             model: 'users',
@@ -18,27 +18,36 @@ AdminAuditLog.init({
         }
     },
     action: {
-        type: DataTypes.STRING,
-        allowNull: false,
-        comment: 'e.g., DELETE_PRODUCT, APPROVE_RETURN, DEACTIVATE_USER'
+        type: DataTypes.STRING(100),
+        allowNull: false
     },
-    target_id: {
-        type: DataTypes.UUID,
-        allowNull: false,
-        comment: 'UUID of the modified Order, Product, User, etc.'
+    entity_type: {
+        type: DataTypes.STRING(50),
+        allowNull: false
     },
-    changes: {
+    entity_id: {
+        type: DataTypes.INTEGER,
+        allowNull: true
+    },
+    old_data: {
         type: DataTypes.JSONB,
-        allowNull: true,
-        comment: '{ before: {}, after: {} }'
+        allowNull: true
+    },
+    new_data: {
+        type: DataTypes.JSONB,
+        allowNull: true
+    },
+    ip_address: {
+        type: DataTypes.INET,
+        allowNull: true
     }
 }, {
     sequelize,
     modelName: 'AdminAuditLog',
-    tableName: 'admin_audit_log',
+    tableName: 'admin_audit_logs',
     timestamps: true,
-    createdAt: 'performed_at', // Map createdAt to performed_at per TRD
-    updatedAt: false // Audit logs do not get updated
+    createdAt: 'created_at',
+    updatedAt: 'modified_at'
 });
 
 module.exports = AdminAuditLog;

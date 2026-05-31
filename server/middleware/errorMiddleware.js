@@ -7,8 +7,11 @@ const errorHandler = (err, req, res, next) => {
     error.statusCode = err.statusCode;
     error.errorCode = err.errorCode;
 
-    // Log the actual error stack for debugging
-    logger.error(`[${req.correlationId || 'NO-CORRELATION'}] Error: ${err.message}\nStack: ${err.stack}`);
+    const action = 'SYSTEM_ERROR';
+    const mobile = (req.user && req.user.mobile_number) || (req.body && req.body.mobile) || 'ANONYMOUS';
+
+    // Log the actual error stack for debugging in the new format
+    logger.error(`UNHANDLED ERROR: ${err.message}. PATH: ${req.path}. STACK: ${err.stack}`, { action, mobile });
 
     // Sequelize Validation Error
     if (err.name === 'SequelizeValidationError' || err.name === 'SequelizeUniqueConstraintError') {
@@ -34,8 +37,8 @@ const errorHandler = (err, req, res, next) => {
     const isOperational = error.isOperational || false;
     const errorCode = error.errorCode || 'INTERNAL_ERROR';
 
-    // In production, mask 500 programming errors for security
-    const message = process.env.NODE_ENV === 'production' && !isOperational && statusCode === 500
+    // Mask 500 programming errors for security across all environments
+    const message = (!isOperational && statusCode === 500)
         ? 'Internal server error'
         : error.message || 'Server Error';
 

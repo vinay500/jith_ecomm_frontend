@@ -3,7 +3,8 @@ const {
     getCart,
     addToCart,
     removeFromCart,
-    clearCart
+    clearCart,
+    updateCartItemQuantity
 } = require('../controllers/cartController');
 const { protect } = require('../middleware/authMiddleware');
 const validateRequest = require('../middleware/validateRequest');
@@ -19,7 +20,10 @@ router.route('/')
     .post(validateRequest(addToCartSchema), addToCart)
     .delete(clearCart);
 
+const { updateCartItemSchema } = require('../validators/cartValidators');
+
 router.route('/:itemId')
+    .put(validateRequest(updateCartItemSchema), updateCartItemQuantity)
     .delete(removeFromCart);
 
 module.exports = router;

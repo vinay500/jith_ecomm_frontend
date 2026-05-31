@@ -1,42 +1,44 @@
 const { Model, DataTypes } = require('sequelize');
 const { sequelize } = require('../config/db');
 
-class ProductSpec extends Model { }
+class ProductSpecification extends Model { }
 
-ProductSpec.init({
+ProductSpecification.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
     },
     product_id: {
-        type: DataTypes.UUID,
+        type: DataTypes.INTEGER,
         allowNull: false,
         references: {
             model: 'products',
             key: 'id'
         }
     },
-    spec_name: {
-        type: DataTypes.STRING,
-        allowNull: false
-    },
-    spec_value: {
-        type: DataTypes.STRING,
-        allowNull: false
-    },
-    sort_order: {
+    spec_id: {
         type: DataTypes.INTEGER,
-        defaultValue: 0
+        allowNull: false,
+        references: {
+            model: 'specifications',
+            key: 'id'
+        }
+    },
+    value: {
+        type: DataTypes.TEXT,
+        allowNull: false
     }
 }, {
     sequelize,
-    modelName: 'ProductSpec',
-    tableName: 'product_specs',
-    timestamps: false,
+    modelName: 'ProductSpecification',
+    tableName: 'product_specifications',
+    timestamps: true,
+    createdAt: 'created_at',
+    updatedAt: 'modified_at',
     indexes: [
-        { fields: ['product_id'] }
+        { unique: true, fields: ['product_id', 'spec_id'] }
     ]
 });
 
-module.exports = ProductSpec;
+module.exports = ProductSpecification;

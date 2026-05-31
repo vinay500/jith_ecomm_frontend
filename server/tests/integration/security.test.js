@@ -18,14 +18,14 @@ describe('Error Response Shape (TRD 12.3)', () => {
     });
 
     it('returns correlationId in every error response', async () => {
-        const res = await request(app).post('/api/v1/auth/login').send({});
+        const res = await request(app).post('/api/v1/auth/otp/request').send({});
         expect(res.status).toBe(400);
         // correlationId should come from middleware or fall back to null
         expect(res.body).toHaveProperty('correlationId');
     });
 
     it('returns machine-readable errorCode in error responses', async () => {
-        const res = await request(app).post('/api/v1/auth/login').send({ email: 'bad', password: '' });
+        const res = await request(app).post('/api/v1/auth/otp/request').send({ mobile: 'bad' });
         expect(res.body).toHaveProperty('errorCode');
         expect(typeof res.body.errorCode).toBe('string');
     });
@@ -37,6 +37,13 @@ describe('CORS Headers (TRD 14.2)', () => {
             .get('/api/health')
             .set('Origin', process.env.FRONTEND_URL || 'http://localhost:3000');
         expect(res.headers['access-control-allow-origin']).toBeDefined();
+    });
+
+    it('returns CORS headers for http://localhost:8081 explicitly', async () => {
+        const res = await request(app)
+            .get('/api/health')
+            .set('Origin', 'http://localhost:8081');
+        expect(res.headers['access-control-allow-origin']).toBe('http://localhost:8081');
     });
 
     it('does not set CORS headers for disallowed origins', async () => {
@@ -89,15 +96,12 @@ describe('API Versioning (TRD 12.1)', () => {
 
 describe('Input Validation (TRD 12.5)', () => {
     it('returns VALIDATION_ERROR with field-level details for bad input', async () => {
-        const res = await request(app).post('/api/v1/auth/register').send({
-            name: 'X', // Too short
-            email: 'not-email',
-            password: '123', // Too short
+        const res = await request(app).post('/api/v1/auth/otp/request').send({
             mobile: '123' // Wrong format
         });
         expect(res.status).toBe(400);
         expect(res.body.errorCode).toBe('VALIDATION_ERROR');
         expect(res.body.fields).toBeDefined();
-        expect(Object.keys(res.body.fields).length).toBeGreaterThan(1);
+        expect(Object.keys(res.body.fields).length).toBeGreaterThan(0);
     });
 });

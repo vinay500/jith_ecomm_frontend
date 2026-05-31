@@ -1,159 +1,108 @@
 import { useState, useEffect } from 'react';
-import { Link, useLocation, Outlet } from 'react-router-dom';
-import { useAuth } from '@/context/AuthContext';
-import { useAdmin } from '@/context/AdminContext';
-import Navbar from '@/components/Navbar';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard, Package, ShoppingCart, Users, TrendingUp, Truck, RotateCcw,
-  Menu, X, ChevronRight
+  LayoutDashboard, Package, ShoppingCart, Users, Warehouse, Truck, RotateCcw, Menu, X, KeyRound, Layers
 } from 'lucide-react';
+import api from '../../services/api';
+
+const navItems = [
+  { label: 'Dashboard', icon: LayoutDashboard, path: '/admin/dashboard' },
+  { label: 'Products', icon: Package, path: '/admin/productlist' },
+  { label: 'Categories', icon: Layers, path: '/admin/categories' },
+  { label: 'Orders', icon: ShoppingCart, path: '/admin/orderlist' },
+  { label: 'Users', icon: Users, path: '/admin/userlist' },
+  { label: 'Warehouses', icon: Warehouse, path: '/admin/warehouses' },
+  { label: 'Purchase', icon: LayoutDashboard, path: '/admin/purchaselist' }, // Changed icon to distinguish from Warehouse
+  { label: 'Delivery Team', icon: Truck, path: '/admin/delivery-team' },
+  { label: 'Returns', icon: RotateCcw, path: '/admin/returns' },
+  { label: 'OTPs', icon: KeyRound, path: '/admin/otps' },
+];
 
 const AdminLayout = () => {
-  const { pathname } = useLocation();
-  const { user } = useAuth();
-  const { orders, returnRequests, products, getProductStock } = useAdmin();
-  const [collapsed, setCollapsed] = useState(false);
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  // Badge counts — refresh every 30s
-  const [badges, setBadges] = useState({ orders: 0, returns: 0, lowStock: 0 });
-
-  const computeBadges = () => {
-    const newOrders = orders.filter(o => o.status === 'confirmed').length;
-    const pendingReturns = returnRequests.filter(r => r.status === 'pending').length;
-    const lowStockCount = products.filter(p => (p.active !== false) && getProductStock(p.id) <= 5).length;
-    setBadges({ orders: newOrders, returns: pendingReturns, lowStock: lowStockCount });
-  };
+  const [quickStats, setQuickStats] = useState({ orders: 0, lowStock: 0 });
 
   useEffect(() => {
-    computeBadges();
-    const interval = setInterval(computeBadges, 30000);
-    return () => clearInterval(interval);
-  }, [orders, returnRequests, products]);
+    api.get('/dashboard/stats').then(res => {
+      if (res.data?.success) {
+        setQuickStats({
+          orders: res.data.data.orders || 0,
+          lowStock: res.data.data.lowStock || 0,
+        });
+      }
+    }).catch(() => { });
+  }, []);
 
-  const navItems = [
-    { label: 'Analytics', icon: LayoutDashboard, path: '/admin/dashboard', desc: 'Overview & Charts', badge: 0 },
-    { label: 'Products', icon: Package, path: '/admin/productlist', desc: 'Manage catalog', badge: badges.lowStock },
-    { label: 'Orders', icon: ShoppingCart, path: '/admin/orderlist', desc: 'Track & assign', badge: badges.orders },
-    { label: 'Purchases', icon: TrendingUp, path: '/admin/purchaselist', desc: 'Inward & stock', badge: 0 },
-    { label: 'Users & Roles', icon: Users, path: '/admin/userlist', desc: 'Create & assign', badge: 0 },
-    { label: 'Delivery Team', icon: Truck, path: '/admin/delivery-team', desc: 'Manage crew', badge: 0 },
-    { label: 'Returns', icon: RotateCcw, path: '/admin/returns', desc: 'Approve/reject', badge: badges.returns },
-  ];
-
-  const renderNavItem = (item: typeof navItems[0], isMobile = false) => {
-    const active = pathname === item.path || (item.path !== '/admin/dashboard' && pathname.startsWith(item.path));
-    return (
-      <Link
-        key={item.path}
-        to={item.path}
-        onClick={isMobile ? () => setMobileOpen(false) : undefined}
-        className={`flex items-center gap-3 px-3 ${isMobile ? 'py-3' : 'py-2.5'} rounded-lg text-sm transition-all group relative
-          ${active ? 'bg-brand/10 text-brand font-semibold' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
-        title={collapsed && !isMobile ? item.label : undefined}
-      >
-        <div className="relative shrink-0">
-          <item.icon className={`h-4 w-4 ${active ? 'text-brand' : 'group-hover:text-foreground'}`} />
-          {item.badge > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] px-0.5 rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center">
-              {item.badge}
-            </span>
-          )}
-        </div>
-        {(!collapsed || isMobile) && (
-          <div className="flex-1 min-w-0">
-            <p className="truncate">{item.label}</p>
-            {!active && !isMobile && <p className="text-[10px] text-muted-foreground truncate">{item.desc}</p>}
-          </div>
-        )}
-        {(!collapsed || isMobile) && active && <ChevronRight className="h-3 w-3 shrink-0" />}
-      </Link>
-    );
-  };
+  const Sidebar = () => (
+    <div className="h-full flex flex-col">
+      <div className="p-4 border-b border-border">
+        <Link to="/admin/dashboard" className="flex items-center gap-2">
+          <div className="h-8 w-8 rounded-lg bg-gradient-brand flex items-center justify-center font-display font-bold text-secondary text-sm">NC</div>
+          <span className="font-display font-bold text-base">Admin Panel</span>
+        </Link>
+      </div>
+      <nav className="flex-1 p-3 space-y-1">
+        {navItems.map(item => {
+          const active = location.pathname === item.path;
+          return (
+            <Link
+              key={item.path}
+              to={item.path}
+              onClick={() => setMobileOpen(false)}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${active ? 'bg-brand text-primary-foreground shadow-brand' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                }`}
+            >
+              <item.icon className="h-4 w-4" />
+              {item.label}
+              {item.label === 'Orders' && quickStats.orders > 0 && (
+                <span className="ml-auto text-[10px] font-bold bg-brand/20 text-brand px-1.5 py-0.5 rounded-full">{quickStats.orders}</span>
+              )}
+              {item.label === 'Purchase' && quickStats.lowStock > 0 && (
+                <span className="ml-auto text-[10px] font-bold bg-destructive/20 text-destructive px-1.5 py-0.5 rounded-full">{quickStats.lowStock}</span>
+              )}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="p-4 border-t border-border">
+        <Link to="/" className="text-xs text-muted-foreground hover:text-brand transition-colors">← Back to Store</Link>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <Navbar />
-      <div className="flex-1 flex">
-        {/* Desktop Sidebar */}
-        <aside className={`hidden lg:flex flex-col border-r border-border bg-card transition-all duration-300 ${collapsed ? 'w-[68px]' : 'w-[240px]'}`}>
-          <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between'} p-4 border-b border-border`}>
-            {!collapsed && <h2 className="font-display font-bold text-sm">Admin Panel</h2>}
-            <button onClick={() => setCollapsed(!collapsed)} className="p-1.5 rounded-lg hover:bg-muted transition-colors">
-              <Menu className="h-4 w-4" />
-            </button>
-          </div>
-          <nav className="flex-1 py-2 space-y-0.5 px-2">
-            {navItems.map(item => renderNavItem(item))}
-          </nav>
-          <div className="p-3 border-t border-border">
-            {!collapsed ? (
-              <div className="flex items-center gap-2 px-2">
-                <div className="h-8 w-8 rounded-full bg-brand/10 flex items-center justify-center text-brand font-bold text-xs">
-                  {user?.name?.charAt(0)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold truncate">{user?.name}</p>
-                  <p className="text-[10px] text-muted-foreground">Admin</p>
-                </div>
-              </div>
-            ) : (
-              <div className="flex justify-center">
-                <div className="h-8 w-8 rounded-full bg-brand/10 flex items-center justify-center text-brand font-bold text-xs">
-                  {user?.name?.charAt(0)}
-                </div>
-              </div>
-            )}
-          </div>
-        </aside>
+    <div className="flex h-screen bg-background">
+      {/* Desktop Sidebar */}
+      <aside className="hidden md:block w-60 border-r border-border bg-card shrink-0">
+        <Sidebar />
+      </aside>
 
-        {/* Mobile sidebar toggle */}
-        <button onClick={() => setMobileOpen(true)} className="lg:hidden fixed bottom-6 left-6 z-40 h-12 w-12 rounded-full bg-brand text-primary-foreground shadow-brand flex items-center justify-center">
+      {/* Mobile header */}
+      <div className="md:hidden fixed top-0 left-0 right-0 z-50 h-14 bg-card border-b border-border flex items-center px-4">
+        <button onClick={() => setMobileOpen(true)} className="p-2 -ml-2">
           <Menu className="h-5 w-5" />
-          {(badges.orders + badges.returns) > 0 && (
-            <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center">
-              {badges.orders + badges.returns}
-            </span>
-          )}
         </button>
-
-        {/* Mobile sidebar overlay */}
-        <AnimatePresence>
-          {mobileOpen && (
-            <>
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                className="fixed inset-0 z-50 bg-black/50 lg:hidden" onClick={() => setMobileOpen(false)} />
-              <motion.aside initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} transition={{ type: 'spring', damping: 25 }}
-                className="fixed left-0 top-0 bottom-0 z-50 w-[280px] bg-card border-r border-border flex flex-col lg:hidden">
-                <div className="flex items-center justify-between p-4 border-b border-border">
-                  <h2 className="font-display font-bold">Admin Panel</h2>
-                  <button onClick={() => setMobileOpen(false)} className="p-1.5 rounded-lg hover:bg-muted"><X className="h-5 w-5" /></button>
-                </div>
-                <nav className="flex-1 py-2 space-y-0.5 px-2 overflow-y-auto">
-                  {navItems.map(item => renderNavItem(item, true))}
-                </nav>
-                <div className="p-4 border-t border-border">
-                  <div className="flex items-center gap-3">
-                    <div className="h-9 w-9 rounded-full bg-brand/10 flex items-center justify-center text-brand font-bold text-sm">
-                      {user?.name?.charAt(0)}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold truncate">{user?.name}</p>
-                      <p className="text-xs text-muted-foreground">Admin</p>
-                    </div>
-                  </div>
-                </div>
-              </motion.aside>
-            </>
-          )}
-        </AnimatePresence>
-
-        {/* Main content */}
-        <main className="flex-1 min-w-0 bg-background">
-          <Outlet />
-        </main>
+        <span className="ml-3 font-display font-bold text-sm">Admin</span>
       </div>
+
+      {/* Mobile sidebar overlay */}
+      {mobileOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          <div className="w-60 bg-card border-r border-border relative z-10">
+            <button onClick={() => setMobileOpen(false)} className="absolute top-3 right-3 p-1">
+              <X className="h-5 w-5" />
+            </button>
+            <Sidebar />
+          </div>
+          <div onClick={() => setMobileOpen(false)} className="flex-1 bg-black/40" />
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="flex-1 overflow-auto md:pt-0 pt-14">
+        <Outlet />
+      </main>
     </div>
   );
 };

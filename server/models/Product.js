@@ -5,67 +5,60 @@ class Product extends Model { }
 
 Product.init({
     id: {
-        type: DataTypes.UUID,
-        defaultValue: DataTypes.UUIDV4,
-        primaryKey: true
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true
+    },
+    name: {
+        type: DataTypes.STRING(255),
+        allowNull: false
+    },
+    slug: {
+        type: DataTypes.STRING(255),
+        allowNull: false,
+        unique: true
+    },
+    description: {
+        type: DataTypes.TEXT,
+        allowNull: true
     },
     category_id: {
-        type: DataTypes.UUID,
-        allowNull: true, // Will be linked
+        type: DataTypes.INTEGER,
+        allowNull: false,
         references: {
             model: 'categories',
             key: 'id'
         }
     },
-    name: {
-        type: DataTypes.STRING,
-        allowNull: false
-    },
-    slug: {
-        type: DataTypes.STRING,
+    state_id: {
+        type: DataTypes.INTEGER,
         allowNull: false,
-        unique: true
+        defaultValue: 1, // Assume 1=active
+        references: {
+            model: 'product_states',
+            key: 'id'
+        }
+    },
+    created_by_id: {
+        type: DataTypes.INTEGER,
+        allowNull: false, // Admin user who created it
+        references: {
+            model: 'users',
+            key: 'id'
+        }
     },
     brand: {
-        type: DataTypes.STRING,
+        type: DataTypes.STRING(100),
         allowNull: true
-    },
-    description: {
-        type: DataTypes.TEXT,
-        allowNull: false
     },
     mrp: {
         type: DataTypes.DECIMAL(10, 2),
-        allowNull: false
-    },
-    selling_price: {
-        type: DataTypes.DECIMAL(10, 2),
-        allowNull: false,
-        validate: {
-            isLessThanOrEqualMrp(value) {
-                if (parseFloat(value) > parseFloat(this.mrp)) {
-                    throw new Error('Selling price must be less than or equal to MRP');
-                }
-            }
-        }
-    },
-    // The TRD requires Generated As Stored column, Sequelize literal makes this possible:
-    // It will be parsed and maintained by the DB itself.
-    // discount_percent is now a native PG Generated Column added in sync.js
-    // We define it as virtual or read-only if we need Sequelize to see it without trying to write it.
-    // However, since we are using sync.js to alter the table, we just remove it here to avoid write conflicts.
-    // Or we keep it but with { type: DataTypes.VIRTUAL } if we want Sequelize to handle it as a field.
-    // For now, let's keep it defined so it's included in SELECTs, but Sequelize won't try to write it.
-    /*
-    discount_percent: {
-        type: DataTypes.DECIMAL(5, 2),
-        allowNull: true
-    },
-    */
-    tags: {
-        type: DataTypes.ARRAY(DataTypes.TEXT),
         allowNull: true,
-        defaultValue: []
+        validate: { min: 0 }
+    },
+    thumbnail_url: {
+        type: DataTypes.STRING(500),
+        allowNull: true
     },
     average_rating: {
         type: DataTypes.DECIMAL(3, 2),
@@ -75,21 +68,33 @@ Product.init({
         type: DataTypes.INTEGER,
         defaultValue: 0
     },
-    total_sold: {
-        type: DataTypes.INTEGER,
-        defaultValue: 0
-    },
-    stock: {
-        type: DataTypes.INTEGER,
-        allowNull: false,
-        defaultValue: 0
-    },
     is_active: {
         type: DataTypes.BOOLEAN,
         defaultValue: true
     },
-    search_vector: {
-        type: 'TSVECTOR'
+    hsn_code: {
+        type: DataTypes.STRING(20),
+        allowNull: true
+    },
+    shipment_length: {
+        type: DataTypes.DECIMAL(8, 2),
+        allowNull: true
+    },
+    shipment_width: {
+        type: DataTypes.DECIMAL(8, 2),
+        allowNull: true
+    },
+    shipment_height: {
+        type: DataTypes.DECIMAL(8, 2),
+        allowNull: true
+    },
+    is_fragile: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: false
+    },
+    is_dangerous_good: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: false
     }
 }, {
     sequelize,
@@ -97,25 +102,14 @@ Product.init({
     tableName: 'products',
     timestamps: true,
     createdAt: 'created_at',
-    updatedAt: 'updated_at',
-    indexes: [
-        { fields: ['category_id', 'is_active'] },
-        { fields: ['selling_price'] },
-        { fields: ['average_rating'], order: 'DESC' },
-        { fields: ['total_sold'], order: 'DESC' },
-        { fields: ['is_active'] }
-        // The GIN index for search_vector usually needs raw SQL to execute securely, but we'll try:
-    ]
+    updatedAt: 'modified_at'
 });
 
-// Calculate discount_percent is now handled by PostgreSQL natively
+const slugify = require('slugify');
+
 Product.beforeValidate((product) => {
-    if (product.mrp && product.selling_price) {
-        const mrp = parseFloat(product.mrp);
-        const sp = parseFloat(product.selling_price);
-        if (sp > mrp) {
-            throw new Error('Selling price must be less than or equal to MRP');
-        }
+    if (product.name && !product.slug) {
+        product.slug = slugify(product.name, { lower: true, strict: true });
     }
 });
 

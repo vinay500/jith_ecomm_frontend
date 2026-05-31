@@ -4,6 +4,7 @@ const rateLimit = require('express-rate-limit');
 exports.authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 10,
+    skip: (req, res) => process.env.USE_RATE_LIMIT === 'false',
     message: {
         success: false,
         errorCode: 'RATE_LIMIT_EXCEEDED',
@@ -15,6 +16,7 @@ exports.authLimiter = rateLimit({
 exports.otpLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
     max: 3,
+    skip: (req, res) => process.env.USE_RATE_LIMIT === 'false',
     keyGenerator: (req) => {
         // Fallback to IP if mobile isn't in body (though validation should catch it)
         // Avoiding direct req.ip without ipKeyGenerator to satisfy express-rate-limit's IPv6 security checks

@@ -1,74 +1,67 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useAdmin } from '@/context/AdminContext';
-import { useAuth } from '@/context/AuthContext';
-import PageWrapper from '@/components/PageWrapper';
-import BackButton from '@/components/BackButton';
-import { motion } from 'framer-motion';
-import { Package, ChevronRight, ShoppingBag } from 'lucide-react';
-
-const statusColors: Record<string, string> = {
-  confirmed: 'bg-info/10 text-info',
-  processing: 'bg-warning/10 text-warning',
-  shipped: 'bg-info/10 text-info',
-  out_for_delivery: 'bg-brand/10 text-brand',
-  delivered: 'bg-success/10 text-success',
-  cancelled: 'bg-destructive/10 text-destructive',
-  returned: 'bg-muted text-muted-foreground',
-};
+import { Loader2, Package } from 'lucide-react';
+import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
+import api from '../services/api';
 
 const MyOrders = () => {
-  const { orders } = useAdmin();
-  const { user } = useAuth();
+  const [orders, setOrders] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Show all orders for demo (in production, filter by user.id)
-  const userOrders = orders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  useEffect(() => {
+    const fetchOrders = async () => {
+      try {
+        const res = await api.get('/orders/myorders');
+        if (res.data.success) setOrders(res.data.data);
+      } catch (err) {
+        console.error('Failed to load orders', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchOrders();
+  }, []);
 
   return (
-    <PageWrapper>
-      <div className="container max-w-3xl py-8 md:py-10">
-        <BackButton label="Back" />
-        <h1 className="font-display text-xl md:text-2xl font-bold mb-6 flex items-center gap-2">
-          <Package className="h-6 w-6 text-brand" /> My Orders
-        </h1>
-        {userOrders.length === 0 ? (
-          <div className="text-center py-16 md:py-20 text-muted-foreground space-y-3">
-            <ShoppingBag className="h-16 w-16 mx-auto opacity-20" />
-            <p className="text-lg font-medium">No orders yet</p>
-            <Link to="/" className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand text-primary-foreground font-semibold hover:bg-brand-dark transition-colors text-sm">
-              Start Shopping
-            </Link>
+    <div className="min-h-screen flex flex-col">
+      <Navbar />
+      <main className="container flex-1 py-8">
+        <h1 className="font-display text-xl md:text-2xl font-bold mb-6">My Orders</h1>
+
+        {loading ? (
+          <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-brand" /></div>
+        ) : orders.length === 0 ? (
+          <div className="text-center py-20 bg-card rounded-xl border border-border">
+            <Package className="h-12 w-12 mx-auto text-muted-foreground/30 mb-3" />
+            <p className="font-display font-bold text-lg">No orders yet</p>
+            <p className="text-sm text-muted-foreground mt-1">Start shopping to see your orders here</p>
+            <Link to="/" className="inline-block mt-4 px-5 py-2.5 rounded-xl bg-brand text-primary-foreground font-semibold text-sm">Browse Products</Link>
           </div>
         ) : (
           <div className="space-y-3">
-            {userOrders.map((order, i) => (
-              <motion.div key={order.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-                <Link to={`/order/${order.id}`} className="block bg-card rounded-xl border border-border shadow-card hover:shadow-card-hover transition-all p-4 md:p-5">
-                  <div className="flex items-center justify-between mb-3">
-                    <div>
-                      <p className="font-display font-bold text-sm">{order.id}</p>
-                      <p className="text-xs text-muted-foreground">{new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`px-3 py-1 rounded-full text-xs font-bold capitalize ${statusColors[order.status] || ''}`}>
-                        {order.status.replace(/_/g, ' ')}
-                      </span>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    </div>
+            {orders.map((o: any) => (
+              <Link key={o.id} to={`/order/${o.id}`}
+                className="block bg-card rounded-xl border border-border p-4 hover:shadow-card-hover transition-shadow">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-mono text-xs text-brand font-semibold">{o.order_number || `#${o.id}`}</p>
+                    <p className="text-sm font-bold mt-1">₹{parseFloat(o.total_amount || '0').toLocaleString()}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {new Date(o.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {order.items.slice(0, 3).map(item => (
-                      <img key={item.productId} src={item.image} alt={item.name} className="h-10 w-10 rounded-lg object-cover" />
-                    ))}
-                    {order.items.length > 3 && <span className="text-xs text-muted-foreground">+{order.items.length - 3} more</span>}
-                    <span className="ml-auto font-display font-bold">₹{order.totalPrice.toLocaleString()}</span>
-                  </div>
-                </Link>
-              </motion.div>
+                  <span className="text-[10px] font-bold px-3 py-1 rounded-full bg-brand/10 text-brand capitalize">
+                    {o.OrderStatus?.status_name || 'placed'}
+                  </span>
+                </div>
+              </Link>
             ))}
           </div>
         )}
-      </div>
-    </PageWrapper>
+      </main>
+      <Footer />
+    </div>
   );
 };
 

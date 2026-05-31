@@ -1,5 +1,5 @@
 const { sequelize, Product, InventoryLog } = require('../models');
-const logger = require('./logger');
+const logger = require('../utils/logger').createServiceLogger('inventory');
 
 /**
  * Atomically update stock for a product and create an immutable audit log.

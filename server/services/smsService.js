@@ -1,4 +1,4 @@
-const logger = require('../utils/logger');
+const logger = require('../utils/logger').createServiceLogger('sms');
 
 // Simulated Background Queue Execution using promises and setImmediate to ensure 
 // it doesn't block the main event loop resolving client requests.
@@ -22,10 +22,30 @@ class SMSService {
                     // Logic for Twilio
                     // await twilioClient.messages.create({ body: message, to: mobile, from: '...' })
                     logger.info(`[SMS - Twilio] Sent to ${mobile}: ${message}`);
-                } else if (this.provider === 'msg91') {
                     // Logic for Msg91
+                    const axios = require('axios');
+                    const authKey = process.env.SMS_SERVICE_API_KEY;
+                    if (!authKey) throw new Error('SMS_SERVICE_API_KEY not provided');
+
+                    // Note: In real setup, you should use MSG91 SendOTP API or Send SMS API with an approved Template ID.
+                    // Here we're using the Send SMS API. You may need to replace the DLT_TE_ID with your approved one.
+                    await axios.post('https://control.msg91.com/api/v5/flow/', {
+                        "template_id": process.env.MSG91_TEMPLATE_ID || "template_id_here",
+                        "short_url": "1", // 1 for On, 0 for Off
+                        "recipients": [
+                            {
+                                "mobiles": mobile.startsWith('+91') ? mobile.slice(1) : (mobile.startsWith('91') ? mobile : `91${mobile}`),
+                                "var1": message // Assuming the template accepts a 'var1' variable
+                            }
+                        ]
+                    }, {
+                        headers: {
+                            'authkey': authKey,
+                            'Content-Type': 'application/json'
+                        }
+                    });
+
                     logger.info(`[SMS - Msg91] Sent to ${mobile}: ${message}`);
-                } else {
                     // Mock fallback for dev/testing
                     logger.info(`[SMS - Mock] Successfully delivered to ${mobile}: ${message}`);
                 }

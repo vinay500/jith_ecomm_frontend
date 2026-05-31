@@ -1,25 +1,28 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { mockProducts } from '@/mockData/products';
+import { Product } from '@/types/product';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
-import { useAdmin } from '@/context/AdminContext';
 import { useReviews } from '@/context/ReviewContext';
-import { Star, ShoppingCart, Zap, ChevronLeft, Truck, Shield, RotateCcw, Minus, Plus, AlertTriangle } from 'lucide-react';
+import { Star, ShoppingCart, Zap, ChevronLeft, Truck, Shield, RotateCcw, Minus, Plus, AlertTriangle, Loader2 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ProductCard from '@/components/ProductCard';
-import BackButton from '@/components/BackButton';
 import { motion, AnimatePresence } from 'framer-motion';
+import api from '../services/api';
 
 const ProductDetail = () => {
-  const { id } = useParams();
+  const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { addToCart, setShowLoginModal, setPendingProduct } = useCart();
   const { user, isAuthenticated } = useAuth();
-  const { getProductStock } = useAdmin();
+
+  // Keep using contexts for reviews and admin mock stocks until they're connected to real APIs
   const { getProductReviews, getProductRating, hasUserReviewed, addReview } = useReviews();
-  const product = mockProducts.find(p => p.id === id);
+
+  const [product, setProduct] = useState<Product | null>(null);
+  const [related, setRelated] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -29,6 +32,96 @@ const ProductDetail = () => {
   const [hoverRating, setHoverRating] = useState(0);
   const [showZoom, setShowZoom] = useState(false);
   const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 });
+
+  useEffect(() => {
+    const fetchProduct = async () => {
+      if (!slug) return;
+      setLoading(true);
+      try {
+        const res = await api.get(`/products/${slug}`);
+        if (res.data.success) {
+          const p = res.data.data;
+          const variantPrice = p.variants?.[0]?.price ? parseFloat(p.variants[0].price) : 0;
+          const variantCompare = p.variants?.[0]?.compare_at_price ? parseFloat(p.variants[0].compare_at_price) : variantPrice;
+
+          const mappedProduct: Product = {
+            id: p.id,
+            name: p.name,
+            slug: p.slug,
+            category: p.category?.name || 'Uncategorized',
+            description: p.description || '',
+            mrp: variantCompare > variantPrice ? variantCompare : (parseFloat(p.mrp) || variantPrice),
+            sellingPrice: variantPrice,
+            rating: parseFloat(p.average_rating) || 4.5,
+            reviewCount: p.review_count || 0,
+            image: p.images?.find((img: any) => img.is_primary)?.image_url || p.images?.[0]?.image_url || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80',
+            images: p.images?.map((i: any) => i.image_url) || ['https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80'],
+            inStock: p.inStock ?? (p.totalStock > 0),
+            stock: p.totalStock ?? 0,
+            active: p.is_active ?? true,
+            specs: p.specifications?.reduce((acc: Record<string, string>, spec: any) => ({ ...acc, [spec.specification_id]: spec.value }), {}) || {},
+            tags: [],
+            variants: p.variants?.map((v: any) => ({
+              id: v.id, sku: v.sku, price: parseFloat(v.price), compareAtPrice: parseFloat(v.compare_at_price), stock: v.stock ?? 0
+            })) || []
+          };
+          setProduct(mappedProduct);
+          setSelectedImage(0);
+          setQuantity(1);
+
+          // Fetch related products based on category
+          if (p.category_id) {
+            const relatedRes = await api.get(`/products?category=${p.category_id}&limit=4`);
+            if (relatedRes.data.success) {
+              setRelated(relatedRes.data.data.filter((rp: any) => rp.id !== p.id).map((rp: any) => {
+                const rpVariantPrice = rp.sellingPrice || (rp.variants?.[0]?.price ? parseFloat(rp.variants[0].price) : 0);
+                const rpMrp = rp.mrp || rpVariantPrice;
+                return {
+                  id: rp.id,
+                  name: rp.name,
+                  slug: rp.slug,
+                  category: rp.category || 'Uncategorized',
+                  description: rp.description || '',
+                  mrp: rpMrp,
+                  sellingPrice: rpVariantPrice,
+                  rating: parseFloat(rp.average_rating) || 4.5,
+                  reviewCount: rp.review_count || 0,
+                  image: rp.images?.[0]?.image_url || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80',
+                  images: rp.images?.map((i: any) => i.image_url) || [],
+                  inStock: rp.inStock ?? (rp.stock > 0),
+                  stock: rp.stock ?? 0,
+                  active: true,
+                  specs: {},
+                  tags: [],
+                  variants: rp.variants?.map((v: any) => ({
+                    id: v.id, sku: v.sku, price: parseFloat(v.price), compareAtPrice: parseFloat(v.compare_at_price), stock: v.stock ?? 0
+                  })) || []
+                } as Product;
+              }));
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load product', err);
+        setProduct(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProduct();
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center">
+          <Loader2 className="h-8 w-8 text-brand animate-spin" />
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -45,39 +138,34 @@ const ProductDetail = () => {
     );
   }
 
-  const stock = getProductStock(product.id);
+  // Using mock/hardcoded stock for now until we fully wire it
+  const stock = product.stock;
   const isInStock = stock > 0;
   const lowStock = isInStock && stock <= 5;
   const maxQty = Math.min(stock, 10);
-  const discount = Math.round(((product.mrp - product.sellingPrice) / product.mrp) * 100);
-  const related = mockProducts.filter(p => p.category === product.category && p.id !== product.id && p.active !== false).slice(0, 4);
-  const reviews = getProductReviews(product.id);
-  const rating = getProductRating(product.id);
+  const discount = Math.round(((product.mrp - product.sellingPrice) / product.mrp) * 100) || 0;
+
+  // Use product ID as string for mock reviews context compatibility
+  const productIdString = product.id.toString();
+  const reviews = getProductReviews(productIdString);
+  const rating = getProductRating(productIdString);
   const images = product.images.length > 1 ? product.images : [product.image, product.image];
 
   const handleAddToCart = () => {
-    if (!isAuthenticated) {
-      setPendingProduct(product);
-      setShowLoginModal(true);
-      return;
-    }
-    for (let i = 0; i < quantity; i++) addToCart(product);
+
+    for (let i = 0; i < quantity; i++) addToCart(product, product.variants?.[0]?.id, 1);
   };
 
   const handleBuyNow = () => {
-    if (!isAuthenticated) {
-      setPendingProduct(product);
-      setShowLoginModal(true);
-      return;
-    }
-    for (let i = 0; i < quantity; i++) addToCart(product);
+
+    for (let i = 0; i < quantity; i++) addToCart(product, product.variants?.[0]?.id, 1);
     navigate('/cart');
   };
 
   const handleSubmitReview = (e: React.FormEvent) => {
     e.preventDefault();
-    if (reviewText.length < 20) return;
-    addReview({ productId: product.id, userId: user!.id, userName: `${user!.name.split(' ')[0]} ${user!.name.split(' ')[1]?.[0] || ''}.`, rating: reviewRating, text: reviewText });
+    if (reviewText.length < 20 || !user) return;
+    addReview({ productId: productIdString, userId: user.id.toString(), userName: user.name || 'User', rating: reviewRating, text: reviewText });
     setShowReviewForm(false);
     setReviewText('');
     setReviewRating(5);
@@ -152,8 +240,12 @@ const ProductDetail = () => {
 
             <div className="flex items-baseline gap-3">
               <span className="text-2xl md:text-3xl font-display font-bold">₹{product.sellingPrice.toLocaleString()}</span>
-              <span className="text-base md:text-lg text-muted-foreground line-through">₹{product.mrp.toLocaleString()}</span>
-              <span className="px-2 py-0.5 rounded-md bg-success/10 text-success text-sm font-bold">{discount}% off</span>
+              {discount > 0 && (
+                <>
+                  <span className="text-base md:text-lg text-muted-foreground line-through">₹{product.mrp.toLocaleString()}</span>
+                  <span className="px-2 py-0.5 rounded-md bg-success/10 text-success text-sm font-bold">{discount}% off</span>
+                </>
+              )}
             </div>
 
             <p className="text-muted-foreground leading-relaxed text-sm md:text-base">{product.description}</p>
@@ -201,20 +293,22 @@ const ProductDetail = () => {
             </div>
 
             {/* Specs */}
-            <details className="group" open>
-              <summary className="flex items-center justify-between cursor-pointer py-3 border-t border-border text-sm font-semibold">
-                Specifications
-                <ChevronLeft className="h-4 w-4 -rotate-90 group-open:rotate-90 transition-transform" />
-              </summary>
-              <div className="grid grid-cols-2 gap-2 pb-3">
-                {Object.entries(product.specs).map(([key, val]) => (
-                  <div key={key} className="px-3 py-2 rounded-lg bg-muted">
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{key}</p>
-                    <p className="text-sm font-semibold">{val}</p>
-                  </div>
-                ))}
-              </div>
-            </details>
+            {Object.keys(product.specs).length > 0 && (
+              <details className="group" open>
+                <summary className="flex items-center justify-between cursor-pointer py-3 border-t border-border text-sm font-semibold">
+                  Specifications
+                  <ChevronLeft className="h-4 w-4 -rotate-90 group-open:rotate-90 transition-transform" />
+                </summary>
+                <div className="grid grid-cols-2 gap-2 pb-3">
+                  {Object.entries(product.specs).map(([key, val]) => (
+                    <div key={key} className="px-3 py-2 rounded-lg bg-muted">
+                      <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{key}</p>
+                      <p className="text-sm font-semibold">{val}</p>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
 
             {/* Trust badges */}
             <div className="grid grid-cols-3 gap-3 pt-3 border-t border-border">
@@ -237,9 +331,8 @@ const ProductDetail = () => {
         {/* Reviews Section */}
         <section id="reviews-section" className="mt-12 md:mt-16 scroll-mt-20">
           <h2 className="font-display text-xl md:text-2xl font-bold mb-6">Ratings & Reviews</h2>
-          
+
           <div className="grid md:grid-cols-3 gap-6">
-            {/* Rating Summary */}
             <div className="bg-card rounded-xl border border-border p-5 space-y-4">
               <div className="text-center">
                 <p className="font-display text-4xl font-bold">{rating.count > 0 ? rating.average : product.rating}</p>
@@ -250,7 +343,7 @@ const ProductDetail = () => {
                 </div>
                 <p className="text-sm text-muted-foreground">{rating.count > 0 ? `${rating.count} reviews` : `${product.reviewCount} ratings`}</p>
               </div>
-              
+
               {rating.count > 0 && (
                 <div className="space-y-1.5">
                   {[5, 4, 3, 2, 1].map(star => {
@@ -270,18 +363,19 @@ const ProductDetail = () => {
                 </div>
               )}
 
-              {isAuthenticated && !hasUserReviewed(product.id, user!.id) && (
+              {isAuthenticated && user && !hasUserReviewed(productIdString, user.id.toString()) ? (
                 <button onClick={() => setShowReviewForm(true)}
                   className="w-full h-10 rounded-lg border border-brand text-brand text-sm font-semibold hover:bg-brand hover:text-primary-foreground transition-colors">
                   Write a Review
                 </button>
-              )}
-              {!isAuthenticated && (
+              ) : isAuthenticated ? (
+                <p className="text-xs text-center text-muted-foreground">You have already reviewed this product.</p>
+              ) : (
                 <p className="text-xs text-center text-muted-foreground">Sign in to write a review</p>
               )}
+
             </div>
 
-            {/* Reviews List */}
             <div className="md:col-span-2 space-y-4">
               <AnimatePresence>
                 {showReviewForm && (

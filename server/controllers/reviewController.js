@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const asyncHandler = require('../middleware/asyncHandler');
-const { Review, Product, Order, sequelize } = require('../models');
+const { Review, Product, ProductVariant, Order, OrderItem, OrderStatus, sequelize } = require('../models');
 const AppError = require('../utils/AppError');
 
 // @desc    Get all reviews for a product
@@ -9,7 +9,26 @@ const AppError = require('../utils/AppError');
 exports.getProductReviews = asyncHandler(async (req, res, next) => {
     const reviews = await Review.findAll({
         where: { product_id: req.params.productId },
-        include: [{ association: 'User', attributes: ['name'] }],
+        include: [{ association: 'User', attributes: ['name'] }], // Adjust based on your User model alias if needed
+        order: [['created_at', 'DESC']]
+    });
+
+    res.status(200).json({ success: true, data: reviews });
+});
+
+// @desc    Get all reviews (Admin)
+// @route   GET /api/v1/reviews
+// @access  Private/Admin
+exports.getAllReviews = asyncHandler(async (req, res, next) => {
+    const reviews = await Review.findAll({
+        include: [
+            { association: 'User', attributes: ['name', 'first_name', 'last_name', 'email'] },
+            {
+                model: Product,
+                as: 'product',
+                attributes: ['id', 'name', 'slug']
+            }
+        ],
         order: [['created_at', 'DESC']]
     });
 
@@ -28,7 +47,10 @@ exports.addReview = asyncHandler(async (req, res, next) => {
         throw new AppError('Please add a rating between 1 and 5', 400, 'INVALID_INPUT');
     }
 
-    const product = await Product.findByPk(productId);
+    const product = await Product.findByPk(productId, {
+        include: [{ model: ProductVariant, as: 'variants' }]
+    });
+
     if (!product) throw new AppError('Product not found', 404, 'NOT_FOUND');
 
     // Check if review already exists
@@ -40,19 +62,27 @@ exports.addReview = asyncHandler(async (req, res, next) => {
         throw new AppError('You have already reviewed this product', 400, 'DUPLICATE_REVIEW');
     }
 
-    // TRD 10.1: Verified Purchase Enforcement via Raw PostgreSQL JOIN
-    const [results] = await sequelize.query(`
-        SELECT 1 FROM orders o
-        JOIN LATERAL jsonb_array_elements(o.order_items) AS oi ON true
-        WHERE o.user_id = :userId
-          AND (oi->>'product_id')::uuid = :productId
-          AND o.status = 'delivered'
-        LIMIT 1;
-    `, {
-        replacements: { userId, productId }
-    });
+    // TRD 10.1: Verified Purchase Enforcement via standard Sequelize relations
+    const variantIds = product.variants ? product.variants.map(v => v.id) : [];
 
-    const isVerifiedPurchase = results.length > 0;
+    const deliveredStatus = await OrderStatus.findOne({ where: { name: 'delivered' } });
+
+    let isVerifiedPurchase = false;
+
+    if (deliveredStatus && variantIds.length > 0) {
+        const pastOrders = await Order.findOne({
+            where: { user_id: userId, status_id: deliveredStatus.id },
+            include: [{
+                model: OrderItem,
+                as: 'items', // Make sure alias maps in index.js to OrderItem
+                where: { variant_id: { [Op.in]: variantIds } }
+            }]
+        });
+
+        if (pastOrders) {
+            isVerifiedPurchase = true;
+        }
+    }
 
     const review = await Review.create({
         user_id: userId,
@@ -62,8 +92,6 @@ exports.addReview = asyncHandler(async (req, res, next) => {
         is_verified_purchase: isVerifiedPurchase
     });
 
-    // Rating recalculation happens automatically via Review.afterSave hooks defined in the model
-
     res.status(201).json({ success: true, data: review });
 });
 
@@ -71,15 +99,27 @@ exports.addReview = asyncHandler(async (req, res, next) => {
 // @route   DELETE /api/v1/reviews/:id
 // @access  Private (User or Admin)
 exports.deleteReview = asyncHandler(async (req, res, next) => {
-    const review = await Review.findByPk(req.params.id);
+    const action = 'REVIEW_DELETE';
+    const mobile = req.user.mobile_number;
+    const reviewId = req.params.id;
 
-    if (!review) throw new AppError('Review not found', 404, 'NOT_FOUND');
+    logger.info(`START Review deletion request. REVIEW_ID: ${reviewId}, MOBILE: ${mobile}`, { action, mobile });
+
+    const review = await Review.findByPk(reviewId);
+
+    if (!review) {
+        logger.error(`FAILED Review delete: Review not found. REVIEW_ID: ${reviewId}, MOBILE: ${mobile}`, { action, mobile });
+        throw new AppError('Review not found', 404, 'NOT_FOUND');
+    }
 
     if (review.user_id !== req.user.id && req.user.role !== 'admin') {
+        logger.error(`FAILED Review delete: Unauthorized user ${req.user.id} attempting to delete review ${reviewId}`, { action, mobile });
         throw new AppError('Not authorized', 403, 'FORBIDDEN');
     }
 
     await review.destroy();
 
+    logger.info(`SUCCESS Review deleted successfully. REVIEW_ID: ${reviewId}, MOBILE: ${mobile}`, { action, mobile });
     res.status(200).json({ success: true, message: 'Review deleted successfully' });
 });
+
